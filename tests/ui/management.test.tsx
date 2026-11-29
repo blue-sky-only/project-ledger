@@ -29,6 +29,23 @@ describe('项目与路线管理', () => {
       expect(screen.getByRole('heading', { name: '土建路线' })).toBeInTheDocument()
     })
 
+    it('已有路线时可以继续新建第二条路线', async () => {
+      const user = userEvent.setup()
+      await setupWithProject(user)
+
+      await user.click(screen.getByRole('button', { name: '新建路线' }))
+      await user.type(screen.getByLabelText('路线名称'), '土建路线')
+      await user.click(screen.getByRole('button', { name: '创建路线' }))
+
+      // 泳道区的「新建路线」应能再次打开表单。
+      await user.click(screen.getByRole('button', { name: '新建路线' }))
+      await user.type(screen.getByLabelText('路线名称'), '设备路线')
+      await user.click(screen.getByRole('button', { name: '创建路线' }))
+
+      expect(screen.getByRole('heading', { name: '土建路线' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: '设备路线' })).toBeInTheDocument()
+    })
+
     it('有路线但无节点时路线仍然可见，节点空状态在路线内', async () => {
       const user = userEvent.setup()
       await setupWithProject(user)

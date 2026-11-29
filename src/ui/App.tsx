@@ -244,17 +244,19 @@ export function App({ harness }: AppProps = {}) {
       )
     }
 
+    // 新建路线表单在有路线与无路线时都要可渲染。
+    if (formLevel === 'track') {
+      return (
+        <NameForm
+          label="路线名称"
+          submitLabel="创建路线"
+          onSubmit={handleCreateTrack}
+          onCancel={() => setFormLevel(null)}
+        />
+      )
+    }
+
     if (projectTracks.length === 0) {
-      if (formLevel === 'track') {
-        return (
-          <NameForm
-            label="路线名称"
-            submitLabel="创建路线"
-            onSubmit={handleCreateTrack}
-            onCancel={() => setFormLevel(null)}
-          />
-        )
-      }
       return (
         <EmptyState
           title="这条工程还没有路线"
