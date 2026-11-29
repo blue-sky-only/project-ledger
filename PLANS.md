@@ -28,15 +28,15 @@
 
 ### 节点 1 · 项目脚手架与协作文档
 
-- [ ] 初始化 Vite + React + TypeScript 项目
-- [ ] 配置 Vitest（含 jsdom 环境）、Testing Library、fake-indexeddb
-- [ ] 配置 Playwright（仅 Chromium，功能 E2E，不做像素基线）
-- [ ] 建立目录：`src/domain/` `src/data/` `src/ui/` `src/styles/` `tests/`
-- [ ] 配置 TypeScript 严格模式、路径别名
-- [ ] 写入 `.gitignore`（`node_modules`、`dist`、`playwright-report`、`test-results`）
-- [ ] 初始化 Git 仓库，建立 `main` 分支
-- [ ] 文档已就位：`AGENTS.md`、`docs/requirements.md`、`DESIGN.md`、`PLANS.md`、`MEMORY.md`、`PROGRESS.md`
-- [ ] 占位测试：一个断言渲染成功的烟雾测试，确保测试链路可用
+- [x] 初始化 Vite + React + TypeScript 项目
+- [x] 配置 Vitest（含 jsdom 环境）、Testing Library、fake-indexeddb
+- [x] 配置 Playwright（仅 Chromium，功能 E2E，不做像素基线）
+- [x] 建立目录：`src/domain/` `src/data/` `src/ui/` `src/styles/` `tests/`
+- [x] 配置 TypeScript 严格模式、路径别名
+- [x] 写入 `.gitignore`（`node_modules`、`dist`、`playwright-report`、`test-results`）
+- [x] 初始化 Git 仓库，建立 `main` 分支
+- [x] 文档已就位：`AGENTS.md`、`docs/requirements.md`、`DESIGN.md`、`PLANS.md`、`MEMORY.md`、`PROGRESS.md`
+- [x] 占位测试：一个断言渲染成功的烟雾测试，确保测试链路可用
 
 **验收**：类型检查通过、测试可运行、构建成功、文档齐全。
 
@@ -48,26 +48,26 @@
 
 **产出**：`src/domain/types.ts`、`src/domain/status.ts`、`src/domain/validation.ts`
 
-- [ ] 定义全部实体类型与状态枚举
-- [ ] 实现 `recomputeStatuses`：按 `order` 扫描，第一个非完成节点成为 `active`，若原为 `recheck` 则 `awaitingConfirm = true`
-- [ ] 实现完成条件校验 `canComplete(node, todos, issues)`
-- [ ] 实现 `order` 重排工具（插入、删除、拖拽后归一为 `0..n-1`）
+- [x] 定义全部实体类型与状态枚举
+- [x] 实现 `recomputeStatuses`：按 `order` 扫描，第一个非完成节点成为 `active`，若原为 `recheck` 则 `awaitingConfirm = true`
+- [x] 实现完成条件校验 `canComplete(node, todos, issues)`
+- [x] 实现 `order` 重排工具（插入、删除、拖拽后归一为 `0..n-1`）
 
 **测试清单**：
 
-- [ ] 空路线重算后不产生 `active`
-- [ ] 全部 `completed` 的路线重算后不产生 `active`
-- [ ] 首个非完成节点成为 `active`
-- [ ] `recheck` 节点成为 `active` 时 `awaitingConfirm` 为 `true`
-- [ ] `pending` 节点成为 `active` 时 `awaitingConfirm` 为 `false`
-- [ ] `active` 之后的节点保持原有 `pending` / `recheck`
-- [ ] `completed` 节点被跳过，不影响后续判定
-- [ ] `completed` 节点恒在 `active` 之前（前缀不变式）
-- [ ] 完成条件：代办全部 `done` 且问题全部 `resolved` 才为真
-- [ ] 完成条件：存在未完成代办时为假
-- [ ] 完成条件：存在未解决问题时为假
-- [ ] 完成条件：无代办无问题时为真
-- [ ] `order` 重排后为连续整数且无空洞
+- [x] 空路线重算后不产生 `active`
+- [x] 全部 `completed` 的路线重算后不产生 `active`
+- [x] 首个非完成节点成为 `active`
+- [x] `recheck` 节点成为 `active` 时 `awaitingConfirm` 为 `true`
+- [x] `pending` 节点成为 `active` 时 `awaitingConfirm` 为 `false`
+- [x] `active` 之后的节点保持原有 `pending` / `recheck`
+- [x] `completed` 节点被跳过，不影响后续判定
+- [x] `completed` 节点恒在 `active` 之前（前缀不变式）
+- [x] 完成条件：代办全部 `done` 且问题全部 `resolved` 才为真
+- [x] 完成条件：存在未完成代办时为假
+- [x] 完成条件：存在未解决问题时为假
+- [x] 完成条件：无代办无问题时为真
+- [x] `order` 重排后为连续整数且无空洞
 
 **验收**：领域层测试全绿，测试不依赖浏览器与 IndexedDB。
 
