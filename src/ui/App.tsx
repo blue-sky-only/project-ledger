@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { parseBackup, serializeBackup, type ProjectBundle } from '@/data/backup'
+import { parseImportText, serializeBackup, type ProjectBundle } from '@/data/backup'
 import { db } from '@/data/db'
 import type { DirectoryHandleLike } from '@/data/directory'
 import { nativeDirectoryPort, type DirectoryPort } from '@/data/directoryPort'
@@ -149,16 +149,41 @@ export function App({ harness, directory = nativeDirectoryPort }: AppProps = {})
     return status
   }
 
+  /**
+   * 绑定项目根目录。
+   *
+   * 本机还没有任何工程时顺带扫描目录：发现工程数据就直接进入导入确认，
+   * 避免绑定目录后界面仍然空白。已有工程时不做任何覆盖，保留手动导入入口。
+   * 返回是否已进入导入流程。
+   */
+  async function bindRoot(handle: DirectoryHandleLike): Promise<boolean> {
+    const status = await adoptRoot(handle)
+    const granted = status === 'granted'
+    setDataMessage(granted ? '已绑定项目目录' : '项目目录需要授权后才能自动写入')
+
+    if (!granted || state.projects.length > 0) return false
+
+    const result = await directory.scan(handle)
+    if (result.bundles.length === 0) {
+      if (result.errors.length > 0) {
+        setDataMessage(`导入失败：${result.errors[0]}`)
+      }
+      return false
+    }
+
+    setImportRoot(handle)
+    setImportBundles(result.bundles)
+    setDataMessage(
+      result.errors.length > 0 ? `有 ${result.errors.length} 个工程目录无法读取，已跳过` : null,
+    )
+    return true
+  }
+
   /** 新建工程前，首次使用时提示选择项目目录 */
   async function handleStartCreateProject() {
     if (directorySupported && !rootDirectory) {
       const handle = await directory.pickRoot()
-      if (handle) {
-        const status = await adoptRoot(handle)
-        setDataMessage(
-          status === 'granted' ? '已绑定项目目录' : '项目目录需要授权后才能自动写入',
-        )
-      }
+      if (handle && (await bindRoot(handle))) return
     }
 
     setFormLevel('project')
@@ -168,8 +193,7 @@ export function App({ harness, directory = nativeDirectoryPort }: AppProps = {})
     const handle = await directory.pickRoot()
     if (!handle) return
 
-    const status = await adoptRoot(handle)
-    setDataMessage(status === 'granted' ? '已绑定项目目录' : '项目目录需要授权后才能自动写入')
+    await bindRoot(handle)
   }
 
   async function handleReauthorizeDirectory() {
@@ -247,10 +271,10 @@ export function App({ harness, directory = nativeDirectoryPort }: AppProps = {})
     )
   }
 
-  /** 读取备份文件并进入确认流程 */
+  /** 读取备份或单个工程文件并进入确认流程 */
   async function handleImportBackup(file: File) {
     try {
-      const bundles = parseBackup(await file.text())
+      const bundles = parseImportText(await file.text())
       setDataMessage(null)
       setImportBundles(bundles)
     } catch (error) {

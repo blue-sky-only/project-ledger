@@ -127,6 +127,47 @@ describe('项目目录界面', () => {
     expect(screen.getByText('项目目录：项目根目录')).toBeInTheDocument()
   })
 
+  it('选择项目目录时自动发现已有工程并进入导入确认', async () => {
+    const user = userEvent.setup()
+    const harness = createTestHarness()
+    const root = new FakeDirectoryHandle('项目根目录')
+    const port = makePort({
+      pickRoot: async () => root,
+      scan: async () => ({ bundles: [makeBundle()], errors: [] }),
+    })
+    render(<App harness={harness} directory={port} />)
+
+    await user.click(screen.getByRole('button', { name: '选择项目目录' }))
+
+    expect(await screen.findByRole('dialog', { name: '导入备份' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '确认导入' }))
+
+    await waitFor(() => {
+      expect(harness.getState().projects.map((p) => p.name)).toEqual(['导入工程'])
+    })
+    expect(screen.getByText('项目目录：项目根目录')).toBeInTheDocument()
+  })
+
+  it('本机已有工程时选择目录不会自动覆盖数据', async () => {
+    const user = userEvent.setup()
+    const harness = createTestHarness()
+    harness.createProject('本机工程')
+    await harness.flush()
+    const port = makePort({
+      scan: async () => ({ bundles: [makeBundle()], errors: [] }),
+    })
+    render(<App harness={harness} directory={port} />)
+
+    await screen.findByRole('button', { name: '本机工程' })
+    await user.click(screen.getByRole('button', { name: '选择项目目录' }))
+
+    await waitFor(() => {
+      expect(screen.getByText('项目目录：项目根目录')).toBeInTheDocument()
+    })
+    expect(screen.queryByRole('dialog', { name: '导入备份' })).not.toBeInTheDocument()
+    expect(harness.getState().projects.map((p) => p.name)).toEqual(['本机工程'])
+  })
+
   it('绑定目录后新建工程会自动写入工程子目录', async () => {
     const user = userEvent.setup()
     const root = new FakeDirectoryHandle('项目根目录')

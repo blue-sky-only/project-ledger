@@ -139,6 +139,29 @@ export function parseProjectFile(text: string): ProjectBundle {
 }
 
 /**
+ * 解析导入文件，兼容全量备份与单个工程目录文件。
+ *
+ * 用户从项目目录中取得的 `project.json` 与手动导出的备份文件
+ * 都可以通过同一个导入入口读取。
+ */
+export function parseImportText(text: string): ProjectBundle[] {
+  let raw: unknown
+  try {
+    raw = JSON.parse(text)
+  } catch {
+    throw new Error('文件不是有效的 JSON')
+  }
+
+  if (isRecord(raw) && raw.format === PROJECT_FILE_FORMAT) {
+    return [parseProjectFile(text)]
+  }
+  if (isRecord(raw) && raw.format === BACKUP_FORMAT) {
+    return parseBackup(text)
+  }
+  throw new Error('不是本应用导出的备份或工程文件')
+}
+
+/**
  * 解析并校验备份文件。
  *
  * 任何结构性问题都抛出中文错误，调用方直接展示给用户。

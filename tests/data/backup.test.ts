@@ -8,6 +8,7 @@ import {
   buildProjectFile,
   groupIntoBundles,
   parseBackup,
+  parseImportText,
   parseProjectFile,
   serializeBackup,
   serializeProjectFile,
@@ -225,6 +226,43 @@ describe('单工程目录文件', () => {
     expect(() =>
       parseProjectFile(JSON.stringify({ format: PROJECT_FILE_FORMAT, version: 1, project: {} })),
     ).toThrow('工程目录文件中的工程数据不完整')
+  })
+})
+
+describe('导入文件解析', () => {
+  it('导入全量备份时返回全部工程', () => {
+    const text = serializeBackup(makeData(), '2026-11-29T12:00:00.000Z')
+
+    expect(parseImportText(text)).toEqual(groupIntoBundles(makeData()))
+  })
+
+  it('导入单个工程 JSON 时返回该工程', () => {
+    const bundle = groupIntoBundles(makeData())[0]!
+    const text = serializeProjectFile(bundle, '2026-11-29T12:00:00.000Z')
+
+    expect(parseImportText(text)).toEqual([bundle])
+  })
+
+  it('不是有效 JSON 时给出中文错误', () => {
+    expect(() => parseImportText('{')).toThrow('文件不是有效的 JSON')
+  })
+
+  it('不是备份或工程文件时拒绝', () => {
+    expect(() => parseImportText(JSON.stringify({ format: 'other', version: 1 }))).toThrow(
+      '不是本应用导出的备份或工程文件',
+    )
+  })
+
+  it('单个工程版本不受支持时拒绝', () => {
+    expect(() =>
+      parseImportText(
+        JSON.stringify({
+          format: PROJECT_FILE_FORMAT,
+          version: 99,
+          project: makeProject('p1', '工程一'),
+        }),
+      ),
+    ).toThrow('工程目录文件版本不受支持')
   })
 })
 
