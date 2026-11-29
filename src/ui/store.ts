@@ -1,4 +1,7 @@
 import type { LedgerRepository } from '@/data/repository'
+import { completeNode } from '@/domain/completion'
+import { detectImplicitRollback, type EditOperation } from '@/domain/implicitRollback'
+import { rollbackTo } from '@/domain/rollback'
 import { canDeleteNode, insertNode, moveNode } from '@/domain/structure'
 import type { Issue, Node, Project, Todo, Track } from '@/domain/types'
 
@@ -336,6 +339,197 @@ export class LedgerStore {
     const updated = moved.filter((n) => n.trackId === source.trackId)
     for (const node of updated) {
       this.enqueue(() => this.repo.putNode(node))
+    }
+    return { ok: true }
+  }
+
+  // ---------- 代办与问题 ----------
+
+  /**
+   * 新增代办。
+   *
+   * 若该操作让节点的完成条件由真变假，自动触发回退。
+   */
+  addTodo(nodeId: string, title: string): ActionResult {
+    const trimmed = title.trim()
+    if (!trimmed) return { ok: false, error: '标题不能为空' }
+
+    const node = this.state.nodes.find((n) => n.id === nodeId)
+    if (!node) return { ok: false, error: '节点不存在' }
+
+    const todo: Todo = {
+      id: generateId(),
+      nodeId,
+      title: trimmed,
+      done: false,
+      createdAt: nowIso(),
+    }
+
+    this.setState({ todos: [...this.state.todos, todo] })
+    this.enqueue(() => this.repo.putTodo(todo))
+
+    this.applyImplicitRollback(nodeId, {
+      kind: 'todoAdded',
+      nodeId,
+      title: trimmed,
+      done: false,
+    })
+
+    return { ok: true }
+  }
+
+  /** 勾选或取消勾选代办 */
+  toggleTodo(todoId: string, done: boolean): ActionResult {
+    const todo = this.state.todos.find((t) => t.id === todoId)
+    if (!todo) return { ok: false, error: '代办不存在' }
+
+    const updated: Todo = { ...todo, done }
+    this.setState({
+      todos: this.state.todos.map((t) => (t.id === todoId ? updated : t)),
+    })
+    this.enqueue(() => this.repo.putTodo(updated))
+
+    this.applyImplicitRollback(todo.nodeId, {
+      kind: 'todoToggled',
+      nodeId: todo.nodeId,
+      title: todo.title,
+      done,
+    })
+
+    return { ok: true }
+  }
+
+  /** 删除代办 */
+  removeTodo(todoId: string): ActionResult {
+    const todo = this.state.todos.find((t) => t.id === todoId)
+    if (!todo) return { ok: false, error: '代办不存在' }
+
+    this.setState({ todos: this.state.todos.filter((t) => t.id !== todoId) })
+    this.enqueue(() => this.repo.deleteTodo(todoId))
+
+    return { ok: true }
+  }
+
+  /** 新增问题 */
+  addIssue(nodeId: string, title: string, description?: string): ActionResult {
+    const trimmed = title.trim()
+    if (!trimmed) return { ok: false, error: '标题不能为空' }
+
+    const node = this.state.nodes.find((n) => n.id === nodeId)
+    if (!node) return { ok: false, error: '节点不存在' }
+
+    const issue: Issue = {
+      id: generateId(),
+      nodeId,
+      title: trimmed,
+      description,
+      status: 'open',
+      createdAt: nowIso(),
+    }
+
+    this.setState({ issues: [...this.state.issues, issue] })
+    this.enqueue(() => this.repo.putIssue(issue))
+
+    this.applyImplicitRollback(nodeId, {
+      kind: 'issueAdded',
+      nodeId,
+      title: trimmed,
+      status: 'open',
+    })
+
+    return { ok: true }
+  }
+
+  /** 标记问题已解决 */
+  resolveIssue(issueId: string, resolution?: string): ActionResult {
+    const issue = this.state.issues.find((i) => i.id === issueId)
+    if (!issue) return { ok: false, error: '问题不存在' }
+
+    const updated: Issue = {
+      ...issue,
+      status: 'resolved',
+      resolution,
+      resolvedAt: nowIso(),
+    }
+
+    this.setState({
+      issues: this.state.issues.map((i) => (i.id === issueId ? updated : i)),
+    })
+    this.enqueue(() => this.repo.putIssue(updated))
+
+    return { ok: true }
+  }
+
+  /** 撤销问题解决 */
+  reopenIssue(issueId: string): ActionResult {
+    const issue = this.state.issues.find((i) => i.id === issueId)
+    if (!issue) return { ok: false, error: '问题不存在' }
+
+    const updated: Issue = { ...issue, status: 'open' }
+
+    this.setState({
+      issues: this.state.issues.map((i) => (i.id === issueId ? updated : i)),
+    })
+    this.enqueue(() => this.repo.putIssue(updated))
+
+    this.applyImplicitRollback(issue.nodeId, {
+      kind: 'issueReopened',
+      nodeId: issue.nodeId,
+      title: issue.title,
+    })
+
+    return { ok: true }
+  }
+
+  /** 删除问题 */
+  removeIssue(issueId: string): ActionResult {
+    const issue = this.state.issues.find((i) => i.id === issueId)
+    if (!issue) return { ok: false, error: '问题不存在' }
+
+    this.setState({ issues: this.state.issues.filter((i) => i.id !== issueId) })
+    this.enqueue(() => this.repo.deleteIssue(issueId))
+
+    return { ok: true }
+  }
+
+  /**
+   * 根据一次内容编辑判断是否隐式触发回退。
+   *
+   * 触发时把节点退回进行中，并把自动生成的原因写入节点与受影响的下游节点。
+   */
+  private applyImplicitRollback(nodeId: string, operation: EditOperation): void {
+    const node = this.state.nodes.find((n) => n.id === nodeId)
+    if (!node) return
+
+    const reason = detectImplicitRollback(operation, node)
+    if (!reason) return
+
+    const rolled = rollbackTo(this.state.nodes, nodeId, reason)
+    this.setState({ nodes: rolled })
+
+    for (const updated of rolled.filter((n) => n.trackId === node.trackId)) {
+      this.enqueue(() => this.repo.putNode(updated))
+    }
+  }
+
+  /** 将节点标记为已完成（供推进流程使用） */
+  markNodeCompleted(nodeId: string): ActionResult {
+    const node = this.state.nodes.find((n) => n.id === nodeId)
+    if (!node) return { ok: false, error: '节点不存在' }
+
+    const todos = this.state.todos.filter((t) => t.nodeId === nodeId)
+    const issues = this.state.issues.filter((i) => i.nodeId === nodeId)
+
+    const next = completeNode(this.state.nodes, nodeId, todos, issues)
+    const updated = next.find((n) => n.id === nodeId)
+    if (!updated || updated.status !== 'completed') {
+      return { ok: false, error: '还有代办未完成或问题未解决' }
+    }
+
+    this.setState({ nodes: next })
+
+    for (const n of next.filter((n) => n.trackId === node.trackId)) {
+      this.enqueue(() => this.repo.putNode(n))
     }
     return { ok: true }
   }

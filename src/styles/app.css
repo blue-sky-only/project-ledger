@@ -389,6 +389,143 @@
   text-decoration: underline;
 }
 
+/* ---------- 抽屉内的代办与问题 ---------- */
+
+.drawer__notice {
+  margin: 0;
+  padding: 8px 16px;
+  background: var(--recheck-bg);
+  border-left: 3px solid var(--recheck);
+  font-size: 12px;
+  color: var(--recheck);
+}
+
+.drawer__section {
+  border-top: 1px solid var(--rule-faint);
+  padding-top: 12px;
+}
+
+.drawer__section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.drawer__section-title {
+  font-size: 13px;
+  color: var(--ink-muted);
+  letter-spacing: 0.08em;
+}
+
+.drawer__section-action {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 12px;
+  color: var(--ink-muted);
+  text-decoration: underline;
+}
+
+.drawer__section-action:hover {
+  color: var(--ink-text);
+}
+
+.drawer__form {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  margin-bottom: 8px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+}
+
+.drawer__form-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.drawer__error {
+  font-size: 12px;
+  color: var(--recheck);
+  margin: 0;
+}
+
+.drawer__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.drawer__list-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--rule-faint);
+}
+
+.drawer__list-item--issue {
+  flex-direction: column;
+  gap: 4px;
+}
+
+.drawer__check {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  flex: 1;
+  font-size: 13px;
+}
+
+.drawer__todo--done {
+  color: var(--ink-ghost);
+  text-decoration: line-through;
+}
+
+.drawer__remove {
+  background: none;
+  border: none;
+  padding: 0 4px;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--ink-ghost);
+}
+
+.drawer__remove:hover {
+  color: var(--recheck);
+}
+
+.drawer__issue {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  font-size: 13px;
+}
+
+.drawer__issue--open {
+  color: var(--recheck);
+}
+
+.drawer__issue--done {
+  color: var(--ink-ghost);
+  text-decoration: line-through;
+}
+
+.drawer__issue-resolution {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.drawer__issue-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 /* ---------- 移动节点 ---------- */
 
 .move-list {

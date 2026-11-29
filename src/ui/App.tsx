@@ -283,12 +283,43 @@ export function App({ harness }: AppProps = {}) {
           node={selectedNode}
           todos={state.todos.filter((t) => t.nodeId === selectedNode.id)}
           issues={state.issues.filter((i) => i.nodeId === selectedNode.id)}
+          rollbackReason={selectedNode.rollbackReason}
           onClose={() => store.selectNode(null)}
           onUpdate={(patch) => {
             store.updateNode(selectedNode.id, patch)
             void store.flush()
           }}
           onDelete={() => setPending({ kind: 'delete-node', nodeId: selectedNode.id })}
+          onAddTodo={(title) => {
+            const result = store.addTodo(selectedNode.id, title)
+            void store.flush()
+            return result
+          }}
+          onToggleTodo={(todoId, done) => {
+            store.toggleTodo(todoId, done)
+            void store.flush()
+          }}
+          onRemoveTodo={(todoId) => {
+            store.removeTodo(todoId)
+            void store.flush()
+          }}
+          onAddIssue={(title) => {
+            const result = store.addIssue(selectedNode.id, title)
+            void store.flush()
+            return result
+          }}
+          onResolveIssue={(issueId, resolution) => {
+            store.resolveIssue(issueId, resolution)
+            void store.flush()
+          }}
+          onReopenIssue={(issueId) => {
+            store.reopenIssue(issueId)
+            void store.flush()
+          }}
+          onRemoveIssue={(issueId) => {
+            store.removeIssue(issueId)
+            void store.flush()
+          }}
         />
       ) : null}
 
