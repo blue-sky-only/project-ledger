@@ -13,8 +13,6 @@ export interface ProjectRailProps {
   onRequestImportBackup: () => void
   /** 触发选择项目文件夹（不支持目录 API 时） */
   onRequestFolderImport: () => void
-  /** 数据操作的结果或错误提示 */
-  dataMessage?: string | null
   /** 浏览器是否支持项目目录 */
   directorySupported: boolean
   /** 当前绑定的项目根目录名 */
@@ -29,52 +27,41 @@ export interface ProjectRailProps {
 /**
  * 左侧项目栏。
  *
- * 列出全部工程，当前工程高亮并以左侧竖条标识。
+ * 分为固定标题、独立滚动的工程列表与底部固定条三段：
+ * 工程数量增长时只滚动列表，底部的新建入口与齿轮入口始终可见。
  */
 export function ProjectRail({
   projects,
   selectedProjectId,
   onSelect,
   onCreate,
-  onRename,
-  onDelete,
-  onExportBackup,
-  onRequestImportBackup,
-  onRequestFolderImport,
-  dataMessage,
-  directorySupported,
-  directoryName,
-  directoryPermission,
-  onSelectDirectory,
-  onReauthorizeDirectory,
-  onImportDirectory,
 }: ProjectRailProps) {
-  const selected = projects.find((p) => p.id === selectedProjectId)
-
   return (
     <nav className="project-rail" aria-label="工程列表">
       <h2 className="project-rail__title">工程</h2>
 
-      {/* 窄屏下项目栏收起，用下拉框切换工程 */}
-      <select
-        className="project-rail__select"
-        aria-label="选择工程"
-        value={selectedProjectId ?? ''}
-        onChange={(event) => {
-          if (event.target.value) onSelect(event.target.value)
-        }}
-      >
-        {projects.length === 0 ? <option value="">选择工程</option> : null}
-        {projects.map((project) => (
-          <option key={project.id} value={project.id}>
-            {project.name}
-          </option>
-        ))}
-      </select>
+      {/* 窄屏下项目栏收起为顶部下拉选择 */}
+      <div className="project-rail__compact">
+        <select
+          className="project-rail__select"
+          aria-label="选择工程"
+          value={selectedProjectId ?? ''}
+          onChange={(event) => {
+            if (event.target.value) onSelect(event.target.value)
+          }}
+        >
+          {projects.length === 0 ? <option value="">选择工程</option> : null}
+          {projects.map((project) => (
+            <option key={project.id} value={project.id}>
+              {project.name}
+            </option>
+          ))}
+        </select>
+      </div>
 
       <ul className="project-rail__list">
         {projects.map((project) => (
-          <li key={project.id}>
+          <li key={project.id} className="project-rail__entry">
             <button
               type="button"
               className={
@@ -91,75 +78,25 @@ export function ProjectRail({
         ))}
       </ul>
 
-      {selected ? (
-        <div className="project-rail__actions">
-          <button
-            type="button"
-            className="button button--small"
-            onClick={() => onRename(selected.id)}
-          >
-            重命名工程
-          </button>
-          <button
-            type="button"
-            className="button button--small"
-            onClick={() => onDelete(selected.id)}
-          >
-            删除工程
-          </button>
-        </div>
-      ) : null}
-
-      <button type="button" className="project-rail__create" onClick={onCreate}>
-        新建工程
-      </button>
-
-      <div className="project-rail__data">
-        {directorySupported ? (
-          <div className="project-rail__directory">
-            <p className="project-rail__directory-label">
-              项目目录：{directoryName ?? '未设置'}
-            </p>
-            <button type="button" className="project-rail__create" onClick={onSelectDirectory}>
-              {directoryName ? '更换项目目录' : '选择项目目录'}
-            </button>
-            {directoryName && directoryPermission !== 'granted' ? (
-              <button
-                type="button"
-                className="project-rail__create"
-                onClick={onReauthorizeDirectory}
-              >
-                重新授权项目目录
-              </button>
-            ) : null}
-            <button type="button" className="project-rail__create" onClick={onImportDirectory}>
-              从项目目录导入
-            </button>
-          </div>
-        ) : (
-          <div className="project-rail__directory">
-            <p className="project-rail__directory-label">当前浏览器不支持目录自动同步</p>
-            <button
-              type="button"
-              className="project-rail__create"
-              onClick={onRequestFolderImport}
-            >
-              从项目文件夹导入
-            </button>
-          </div>
-        )}
-
-        <button type="button" className="project-rail__create" onClick={onExportBackup}>
-          导出备份
+      <div className="project-rail__footer">
+        <button
+          type="button"
+          className="project-rail__create"
+          aria-label="新建工程"
+          onClick={onCreate}
+        >
+          <span aria-hidden="true">＋</span>新建工程
         </button>
-        <button type="button" className="project-rail__create" onClick={onRequestImportBackup}>
-          导入备份
+
+        <button
+          type="button"
+          className="project-rail__gear"
+          aria-label="数据与目录设置"
+          aria-haspopup="menu"
+          aria-expanded={false}
+        >
+          ⚙
         </button>
-        {dataMessage ? (
-          <p className="project-rail__message" role="status">
-            {dataMessage}
-          </p>
-        ) : null}
       </div>
     </nav>
   )
