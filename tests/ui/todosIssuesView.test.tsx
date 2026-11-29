@@ -95,7 +95,7 @@ describe('代办与问题界面', () => {
     expect(screen.getByText('临时用电未接驳')).toBeInTheDocument()
   })
 
-  it('标记解决后问题状态变为已解决', async () => {
+  it('标记解决后问题状态变为已解决并展示解决说明', async () => {
     const user = userEvent.setup()
     await setupWithDrawer(user)
 
@@ -104,11 +104,14 @@ describe('代办与问题界面', () => {
     await user.click(screen.getByRole('button', { name: '添加问题' }))
 
     await user.click(screen.getByRole('button', { name: '标记解决' }))
+    await user.type(screen.getByLabelText('解决说明'), '已由供电所接驳')
+    await user.click(screen.getByRole('button', { name: '确认解决' }))
 
     expect(screen.getByRole('button', { name: '撤销解决' })).toBeInTheDocument()
+    expect(screen.getByText('已由供电所接驳')).toBeInTheDocument()
   })
 
-  it('撤销解决后回到未解决状态', async () => {
+  it('解决说明为空时确认解决按钮禁用', async () => {
     const user = userEvent.setup()
     await setupWithDrawer(user)
 
@@ -116,10 +119,102 @@ describe('代办与问题界面', () => {
     await user.type(screen.getByLabelText('问题标题'), '临时用电未接驳')
     await user.click(screen.getByRole('button', { name: '添加问题' }))
     await user.click(screen.getByRole('button', { name: '标记解决' }))
+
+    const confirm = screen.getByRole('button', { name: '确认解决' })
+    expect(confirm).toBeDisabled()
+    expect(confirm).toHaveAttribute('title', '解决说明不能为空')
+
+    await user.type(screen.getByLabelText('解决说明'), '已由供电所接驳')
+    expect(confirm).toBeEnabled()
+  })
+
+  it('取消解决后问题仍未解决且不写入说明', async () => {
+    const user = userEvent.setup()
+    await setupWithDrawer(user)
+
+    await user.click(screen.getByRole('button', { name: '新增问题' }))
+    await user.type(screen.getByLabelText('问题标题'), '临时用电未接驳')
+    await user.click(screen.getByRole('button', { name: '添加问题' }))
+    await user.click(screen.getByRole('button', { name: '标记解决' }))
+    await user.type(screen.getByLabelText('解决说明'), '已由供电所接驳')
+
+    await user.click(screen.getByRole('button', { name: '取消' }))
+
+    expect(screen.getByRole('button', { name: '标记解决' })).toBeInTheDocument()
+    expect(screen.queryByText('已由供电所接驳')).not.toBeInTheDocument()
+  })
+
+  it('已解决问题可同时编辑标题与解决说明', async () => {
+    const user = userEvent.setup()
+    await setupWithDrawer(user)
+
+    await user.click(screen.getByRole('button', { name: '新增问题' }))
+    await user.type(screen.getByLabelText('问题标题'), '临时用电未接驳')
+    await user.click(screen.getByRole('button', { name: '添加问题' }))
+    await user.click(screen.getByRole('button', { name: '标记解决' }))
+    await user.type(screen.getByLabelText('解决说明'), '已由供电所接驳')
+    await user.click(screen.getByRole('button', { name: '确认解决' }))
+
+    await user.click(screen.getByRole('button', { name: '编辑问题 临时用电未接驳' }))
+    const titleInput = screen.getByLabelText('问题标题')
+    await user.clear(titleInput)
+    await user.type(titleInput, '临时用电已接驳')
+    const resolutionInput = screen.getByLabelText('解决说明')
+    await user.clear(resolutionInput)
+    await user.type(resolutionInput, '已由供电所完成接驳')
+    await user.click(screen.getByRole('button', { name: '保存' }))
+
+    expect(screen.getByText('临时用电已接驳')).toBeInTheDocument()
+    expect(screen.getByText('已由供电所完成接驳')).toBeInTheDocument()
+  })
+
+  it('已解决问题说明清空后保存提示错误且原说明不变', async () => {
+    const user = userEvent.setup()
+    const harness = await setupWithDrawer(user)
+
+    await user.click(screen.getByRole('button', { name: '新增问题' }))
+    await user.type(screen.getByLabelText('问题标题'), '临时用电未接驳')
+    await user.click(screen.getByRole('button', { name: '添加问题' }))
+    await user.click(screen.getByRole('button', { name: '标记解决' }))
+    await user.type(screen.getByLabelText('解决说明'), '已由供电所接驳')
+    await user.click(screen.getByRole('button', { name: '确认解决' }))
+
+    await user.click(screen.getByRole('button', { name: '编辑问题 临时用电未接驳' }))
+    await user.clear(screen.getByLabelText('解决说明'))
+    await user.click(screen.getByRole('button', { name: '保存' }))
+
+    expect(screen.getByText('解决说明不能为空')).toBeInTheDocument()
+    expect(harness.getState().issues[0]?.resolution).toBe('已由供电所接驳')
+  })
+
+  it('未解决问题编辑时不显示解决说明字段', async () => {
+    const user = userEvent.setup()
+    await setupWithDrawer(user)
+
+    await user.click(screen.getByRole('button', { name: '新增问题' }))
+    await user.type(screen.getByLabelText('问题标题'), '临时用电未接驳')
+    await user.click(screen.getByRole('button', { name: '添加问题' }))
+    await user.click(screen.getByRole('button', { name: '编辑问题 临时用电未接驳' }))
+
+    expect(screen.getByLabelText('问题标题')).toBeInTheDocument()
+    expect(screen.queryByLabelText('解决说明')).not.toBeInTheDocument()
+  })
+
+  it('撤销解决后回到未解决状态且保留解决说明', async () => {
+    const user = userEvent.setup()
+    await setupWithDrawer(user)
+
+    await user.click(screen.getByRole('button', { name: '新增问题' }))
+    await user.type(screen.getByLabelText('问题标题'), '临时用电未接驳')
+    await user.click(screen.getByRole('button', { name: '添加问题' }))
+    await user.click(screen.getByRole('button', { name: '标记解决' }))
+    await user.type(screen.getByLabelText('解决说明'), '已由供电所接驳')
+    await user.click(screen.getByRole('button', { name: '确认解决' }))
 
     await user.click(screen.getByRole('button', { name: '撤销解决' }))
 
     expect(screen.getByRole('button', { name: '标记解决' })).toBeInTheDocument()
+    expect(screen.getByText('已由供电所接驳')).toBeInTheDocument()
   })
 
   it('节点块上显示代办与问题计数', async () => {

@@ -574,9 +574,17 @@
   text-decoration: line-through;
 }
 
+.drawer__textarea {
+  resize: vertical;
+  min-height: 56px;
+  line-height: 1.5;
+}
+
 .drawer__issue-resolution {
   font-size: 12px;
   color: var(--ink-muted);
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 .drawer__issue-actions {

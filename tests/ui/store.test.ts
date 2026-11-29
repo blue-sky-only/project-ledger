@@ -460,11 +460,109 @@ describe('LedgerStore', () => {
       const { store, nodeId } = setupWithNode()
       store.addIssue(nodeId, '临时用电未接驳')
       const issueId = store.getState().issues[0]?.id ?? ''
-      store.resolveIssue(issueId)
+      store.resolveIssue(issueId, '已由供电所接驳')
       store.markNodeCompleted(nodeId)
       expect(store.getState().nodes[0]?.status).toBe('completed')
 
       store.updateIssue(issueId, '临时用电已接驳')
+
+      expect(store.getState().nodes[0]?.status).toBe('completed')
+    })
+
+    it('解决说明为空时不能标记解决', () => {
+      const { store, nodeId } = setupWithNode()
+      store.addIssue(nodeId, '临时用电未接驳')
+      const issueId = store.getState().issues[0]?.id ?? ''
+
+      const result = store.resolveIssue(issueId, '   ')
+
+      expect(result.ok).toBe(false)
+      expect(result.error).toBe('解决说明不能为空')
+      expect(store.getState().issues[0]?.status).toBe('open')
+    })
+
+    it('解决说明首尾空格被去除', () => {
+      const { store, nodeId } = setupWithNode()
+      store.addIssue(nodeId, '临时用电未接驳')
+      const issueId = store.getState().issues[0]?.id ?? ''
+
+      store.resolveIssue(issueId, '  已由供电所接驳  ')
+
+      expect(store.getState().issues[0]?.resolution).toBe('已由供电所接驳')
+    })
+
+    it('空说明不会清空已有解决说明', () => {
+      const { store, nodeId } = setupWithNode()
+      store.addIssue(nodeId, '临时用电未接驳')
+      const issueId = store.getState().issues[0]?.id ?? ''
+      store.resolveIssue(issueId, '已处理')
+
+      const result = store.resolveIssue(issueId, '')
+
+      expect(result.ok).toBe(false)
+      expect(store.getState().issues[0]?.resolution).toBe('已处理')
+    })
+
+    it('编辑已解决问题的标题与说明', () => {
+      const { store, nodeId } = setupWithNode()
+      store.addIssue(nodeId, '临时用电未接驳')
+      const issueId = store.getState().issues[0]?.id ?? ''
+      store.resolveIssue(issueId, '已处理')
+
+      const result = store.updateIssue(issueId, '临时用电已接驳', '已由供电所完成接驳')
+
+      expect(result.ok).toBe(true)
+      expect(store.getState().issues[0]?.title).toBe('临时用电已接驳')
+      expect(store.getState().issues[0]?.resolution).toBe('已由供电所完成接驳')
+    })
+
+    it('只改标题时保留解决说明', () => {
+      const { store, nodeId } = setupWithNode()
+      store.addIssue(nodeId, '临时用电未接驳')
+      const issueId = store.getState().issues[0]?.id ?? ''
+      store.resolveIssue(issueId, '已处理')
+
+      store.updateIssue(issueId, '临时用电已接驳')
+
+      expect(store.getState().issues[0]?.resolution).toBe('已处理')
+    })
+
+    it('编辑时说明为空则拒绝且标题不变', () => {
+      const { store, nodeId } = setupWithNode()
+      store.addIssue(nodeId, '临时用电未接驳')
+      const issueId = store.getState().issues[0]?.id ?? ''
+      store.resolveIssue(issueId, '已处理')
+
+      const result = store.updateIssue(issueId, '临时用电已接驳', '   ')
+
+      expect(result.ok).toBe(false)
+      expect(result.error).toBe('解决说明不能为空')
+      expect(store.getState().issues[0]?.title).toBe('临时用电未接驳')
+      expect(store.getState().issues[0]?.resolution).toBe('已处理')
+    })
+
+    it('编辑已解决问题的解决说明不触发回退', () => {
+      const { store, nodeId } = setupWithNode()
+      store.addIssue(nodeId, '临时用电未接驳')
+      const issueId = store.getState().issues[0]?.id ?? ''
+      store.resolveIssue(issueId, '已处理')
+      store.markNodeCompleted(nodeId)
+      expect(store.getState().nodes[0]?.status).toBe('completed')
+
+      store.updateIssue(issueId, '临时用电未接驳', '补充处理细节')
+
+      expect(store.getState().nodes[0]?.status).toBe('completed')
+    })
+
+    it('重复标记解决不触发回退', () => {
+      const { store, nodeId } = setupWithNode()
+      store.addIssue(nodeId, '临时用电未接驳')
+      const issueId = store.getState().issues[0]?.id ?? ''
+      store.resolveIssue(issueId, '已处理')
+      store.markNodeCompleted(nodeId)
+      expect(store.getState().nodes[0]?.status).toBe('completed')
+
+      store.resolveIssue(issueId, '补充处理细节')
 
       expect(store.getState().nodes[0]?.status).toBe('completed')
     })

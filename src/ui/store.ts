@@ -515,18 +515,27 @@ export class LedgerStore {
   }
 
   /**
-   * 修改问题标题。
+   * 修改问题标题，以及已解决问题可选的解决说明。
    *
-   * 编辑标题不改变完成条件，因此不触发隐式回退。
+   * 编辑标题或说明不改变完成条件，因此不触发隐式回退，也不更新 resolvedAt。
    */
-  updateIssue(issueId: string, title: string): ActionResult {
+  updateIssue(issueId: string, title: string, resolution?: string): ActionResult {
     const issue = this.state.issues.find((i) => i.id === issueId)
     if (!issue) return { ok: false, error: '问题不存在' }
 
-    const trimmed = title.trim()
-    if (!trimmed) return { ok: false, error: '标题不能为空' }
+    const trimmedTitle = title.trim()
+    if (!trimmedTitle) return { ok: false, error: '标题不能为空' }
 
-    const updated: Issue = { ...issue, title: trimmed }
+    const trimmedResolution = resolution?.trim()
+    if (resolution !== undefined && !trimmedResolution) {
+      return { ok: false, error: '解决说明不能为空' }
+    }
+
+    const updated: Issue = { ...issue, title: trimmedTitle }
+    if (trimmedResolution) {
+      updated.resolution = trimmedResolution
+    }
+
     this.setState({
       issues: this.state.issues.map((i) => (i.id === issueId ? updated : i)),
     })
@@ -534,15 +543,18 @@ export class LedgerStore {
     return { ok: true }
   }
 
-  /** 标记问题已解决 */
-  resolveIssue(issueId: string, resolution?: string): ActionResult {
+  /** 标记问题已解决。解决说明必填，空说明不会覆盖已有说明。 */
+  resolveIssue(issueId: string, resolution: string): ActionResult {
     const issue = this.state.issues.find((i) => i.id === issueId)
     if (!issue) return { ok: false, error: '问题不存在' }
+
+    const trimmed = (resolution ?? '').trim()
+    if (!trimmed) return { ok: false, error: '解决说明不能为空' }
 
     const updated: Issue = {
       ...issue,
       status: 'resolved',
-      resolution,
+      resolution: trimmed,
       resolvedAt: nowIso(),
     }
 

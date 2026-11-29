@@ -158,6 +158,8 @@ test.describe('工程项目推进台账', () => {
     await fillField(page, '问题标题', '临时用电未接驳')
     await clickButton(page, '添加问题')
     await clickButton(page, '标记解决')
+    await fillField(page, '解决说明', '已由供电所接驳')
+    await clickButton(page, '确认解决')
 
     // 没有代办与未解决问题，可以完成
     await clickButton(page, '标记完成')
@@ -258,6 +260,38 @@ test.describe('工程项目推进台账', () => {
     await fillField(page, '问题标题', '临时用电已接驳')
     await clickButton(page, '保存')
     await expect(page.getByText('临时用电已接驳')).toBeVisible()
+  })
+
+  test('问题解决说明必填且可修改', async ({ page }) => {
+    await createProjectWithNodes(page, ['基础验收'])
+    await clickButton(page, '基础验收')
+
+    await clickButton(page, '新增问题')
+    await fillField(page, '问题标题', '临时用电未接驳')
+    await clickButton(page, '添加问题')
+
+    await clickButton(page, '标记解决')
+    await expect(page.getByRole('button', { name: '确认解决' })).toBeDisabled()
+
+    // 多行说明应保留换行
+    await fillField(page, '解决说明', '已由供电所接驳\n并完成验收')
+    await clickButton(page, '确认解决')
+    await expect(page.locator('.drawer__issue-resolution')).toContainText('已由供电所接驳')
+    await expect(page.locator('.drawer__issue-resolution')).toContainText('并完成验收')
+
+    // 已解决问题可同时编辑标题与解决说明
+    await clickButton(page, '编辑问题 临时用电未接驳')
+    await fillField(page, '问题标题', '临时用电已接驳')
+    await fillField(page, '解决说明', '已由供电所完成接驳')
+    await clickButton(page, '保存')
+
+    await expect(page.getByText('临时用电已接驳')).toBeVisible()
+    await expect(page.getByText('已由供电所完成接驳')).toBeVisible()
+
+    // 撤销解决后说明保留
+    await clickButton(page, '撤销解决')
+    await expect(page.getByText('已由供电所完成接驳')).toBeVisible()
+    await expect(page.getByRole('button', { name: '标记解决' })).toBeVisible()
   })
 
   test('数据在刷新后仍然保留', async ({ page }) => {

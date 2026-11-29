@@ -15,8 +15,12 @@ export interface NodeDrawerProps {
   onToggleTodo: (todoId: string, done: boolean) => void
   onRemoveTodo: (todoId: string) => void
   onAddIssue: (title: string, description?: string) => { ok: boolean; error?: string }
-  onUpdateIssue: (issueId: string, title: string) => { ok: boolean; error?: string }
-  onResolveIssue: (issueId: string, resolution?: string) => void
+  onUpdateIssue: (
+    issueId: string,
+    title: string,
+    resolution?: string,
+  ) => { ok: boolean; error?: string }
+  onResolveIssue: (issueId: string, resolution: string) => { ok: boolean; error?: string }
   onReopenIssue: (issueId: string) => void
   onRemoveIssue: (issueId: string) => void
   onComplete: () => { ok: boolean; error?: string }
@@ -64,7 +68,12 @@ export function NodeDrawer({
   const [editingTodoId, setEditingTodoId] = useState<string | null>(null)
   const [editingIssueId, setEditingIssueId] = useState<string | null>(null)
   const [editTitle, setEditTitle] = useState('')
+  const [editResolution, setEditResolution] = useState('')
   const [editError, setEditError] = useState<string | null>(null)
+  /** 正在填写解决说明的问题 */
+  const [resolvingIssueId, setResolvingIssueId] = useState<string | null>(null)
+  const [resolveText, setResolveText] = useState('')
+  const [resolveError, setResolveError] = useState<string | null>(null)
 
   // 抽屉保持打开时切换到另一个节点，重置为当前节点的内容与表单状态。
   // 只在节点变化时重置，避免覆盖用户正在输入的本地值。
@@ -82,7 +91,11 @@ export function NodeDrawer({
     setEditingTodoId(null)
     setEditingIssueId(null)
     setEditTitle('')
+    setEditResolution('')
     setEditError(null)
+    setResolvingIssueId(null)
+    setResolveText('')
+    setResolveError(null)
   }, [node.id])
 
   // 完成条件：全部代办已勾选完成，且全部问题已解决。
@@ -120,25 +133,34 @@ export function NodeDrawer({
     setEditingTodoId(todo.id)
     setEditingIssueId(null)
     setEditTitle(todo.title)
+    setEditResolution('')
     setEditError(null)
     setAddingTodo(false)
     setAddingIssue(false)
+    setResolvingIssueId(null)
+    setResolveText('')
+    setResolveError(null)
   }
 
-  /** 开始编辑问题标题 */
+  /** 开始编辑问题标题；已解决的问题同时编辑解决说明 */
   function startEditIssue(issue: Issue) {
     setEditingIssueId(issue.id)
     setEditingTodoId(null)
     setEditTitle(issue.title)
+    setEditResolution(issue.resolution ?? '')
     setEditError(null)
     setAddingTodo(false)
     setAddingIssue(false)
+    setResolvingIssueId(null)
+    setResolveText('')
+    setResolveError(null)
   }
 
   function cancelEdit() {
     setEditingTodoId(null)
     setEditingIssueId(null)
     setEditTitle('')
+    setEditResolution('')
     setEditError(null)
   }
 
@@ -158,12 +180,51 @@ export function NodeDrawer({
     event.preventDefault()
     if (!editingIssueId) return
 
-    const result = onUpdateIssue(editingIssueId, editTitle)
+    const issue = issues.find((i) => i.id === editingIssueId)
+    const result =
+      issue?.status === 'resolved'
+        ? onUpdateIssue(editingIssueId, editTitle, editResolution)
+        : onUpdateIssue(editingIssueId, editTitle)
     if (!result.ok) {
       setEditError(result.error ?? '标题不能为空')
       return
     }
     cancelEdit()
+  }
+
+  /** 展开解决说明表单；再次解决时预填旧说明 */
+  function startResolveIssue(issue: Issue) {
+    setResolvingIssueId(issue.id)
+    setResolveText(issue.resolution ?? '')
+    setResolveError(null)
+    setEditingTodoId(null)
+    setEditingIssueId(null)
+    setEditResolution('')
+    setAddingTodo(false)
+    setAddingIssue(false)
+  }
+
+  function cancelResolveIssue() {
+    setResolvingIssueId(null)
+    setResolveText('')
+    setResolveError(null)
+  }
+
+  function handleResolveIssue(event: React.FormEvent) {
+    event.preventDefault()
+    if (!resolvingIssueId) return
+
+    if (!resolveText.trim()) {
+      setResolveError('解决说明不能为空')
+      return
+    }
+
+    const result = onResolveIssue(resolvingIssueId, resolveText)
+    if (!result.ok) {
+      setResolveError(result.error ?? '解决说明不能为空')
+      return
+    }
+    cancelResolveIssue()
   }
 
   function handleRollback(event: React.FormEvent) {
@@ -402,6 +463,23 @@ export function NodeDrawer({
                       }}
                       autoFocus
                     />
+                    {issue.status === 'resolved' ? (
+                      <>
+                        <label className="drawer__label" htmlFor="drawer-edit-issue-resolution">
+                          解决说明
+                        </label>
+                        <textarea
+                          id="drawer-edit-issue-resolution"
+                          className="drawer__input drawer__textarea"
+                          rows={3}
+                          value={editResolution}
+                          onChange={(event) => {
+                            setEditResolution(event.target.value)
+                            setEditError(null)
+                          }}
+                        />
+                      </>
+                    ) : null}
                     {editError ? <p className="drawer__error">{editError}</p> : null}
                     <div className="drawer__form-actions">
                       <button type="button" className="button button--small" onClick={cancelEdit}>
@@ -426,41 +504,79 @@ export function NodeDrawer({
                         <span className="drawer__issue-resolution">{issue.resolution}</span>
                       ) : null}
                     </div>
-                    <div className="drawer__issue-actions">
-                      <button
-                        type="button"
-                        className="drawer__section-action"
-                        aria-label={`编辑问题 ${issue.title}`}
-                        onClick={() => startEditIssue(issue)}
-                      >
-                        编辑
-                      </button>
-                      {issue.status === 'open' ? (
+                    {issue.status === 'open' && resolvingIssueId === issue.id ? (
+                      <form className="drawer__edit-form" onSubmit={handleResolveIssue}>
+                        <label className="drawer__label" htmlFor={`drawer-resolve-${issue.id}`}>
+                          解决说明
+                        </label>
+                        <textarea
+                          id={`drawer-resolve-${issue.id}`}
+                          className="drawer__input drawer__textarea"
+                          rows={3}
+                          placeholder="是什么问题、怎么解决的？"
+                          value={resolveText}
+                          onChange={(event) => {
+                            setResolveText(event.target.value)
+                            setResolveError(null)
+                          }}
+                          autoFocus
+                        />
+                        {resolveError ? <p className="drawer__error">{resolveError}</p> : null}
+                        <div className="drawer__form-actions">
+                          <button
+                            type="button"
+                            className="button button--small"
+                            onClick={cancelResolveIssue}
+                          >
+                            取消
+                          </button>
+                          <button
+                            type="submit"
+                            className="button button--small button--primary"
+                            disabled={!resolveText.trim()}
+                            title={resolveText.trim() ? undefined : '解决说明不能为空'}
+                          >
+                            确认解决
+                          </button>
+                        </div>
+                      </form>
+                    ) : (
+                      <div className="drawer__issue-actions">
                         <button
                           type="button"
                           className="drawer__section-action"
-                          onClick={() => onResolveIssue(issue.id)}
+                          aria-label={`编辑问题 ${issue.title}`}
+                          onClick={() => startEditIssue(issue)}
                         >
-                          标记解决
+                          编辑
                         </button>
-                      ) : (
+                        {issue.status === 'open' ? (
+                          <button
+                            type="button"
+                            className="drawer__section-action"
+                            onClick={() => startResolveIssue(issue)}
+                          >
+                            标记解决
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="drawer__section-action"
+                            onClick={() => onReopenIssue(issue.id)}
+                          >
+                            撤销解决
+                          </button>
+                        )}
                         <button
                           type="button"
-                          className="drawer__section-action"
-                          onClick={() => onReopenIssue(issue.id)}
+                          className="drawer__remove"
+                          aria-label={`删除问题 ${issue.title}`}
+                          onClick={() => onRemoveIssue(issue.id)}
                         >
-                          撤销解决
+                          ×
                         </button>
-                      )}
-                      <button
-                        type="button"
-                        className="drawer__remove"
-                        aria-label={`删除问题 ${issue.title}`}
-                        onClick={() => onRemoveIssue(issue.id)}
-                      >
-                        ×
-                      </button>
-                    </div>
+                      </div>
+                    )}
                   </>
                 )}
               </li>

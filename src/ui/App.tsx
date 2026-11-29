@@ -347,14 +347,15 @@ export function App({ harness }: AppProps = {}) {
             void store.flush()
             return result
           }}
-          onUpdateIssue={(issueId, title) => {
-            const result = store.updateIssue(issueId, title)
+          onUpdateIssue={(issueId, title, resolution) => {
+            const result = store.updateIssue(issueId, title, resolution)
             void store.flush()
             return result
           }}
           onResolveIssue={(issueId, resolution) => {
-            store.resolveIssue(issueId, resolution)
+            const result = store.resolveIssue(issueId, resolution)
             void store.flush()
+            return result
           }}
           onReopenIssue={(issueId) => {
             store.reopenIssue(issueId)
