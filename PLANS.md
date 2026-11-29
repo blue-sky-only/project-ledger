@@ -77,40 +77,47 @@
 
 ### 节点 3 · 回退与需重新确认恢复链
 
-**产出**：`src/domain/rollback.ts`
+**产出**：`src/domain/rollback.ts`、`src/domain/completion.ts`、`src/domain/implicitRollback.ts`
 
-- [ ] 实现显式回退 `rollbackTo(nodeId, reason)`：目标 → `active` 且 `awaitingConfirm=false`；其后 `completed`/`recheck`/`active` → `recheck`；其后 `pending` 保持 `pending`
-- [ ] 回退原因文本与时间写入目标节点及所有被降级节点
-- [ ] 实现隐式回退判定：白名单为「新增未完成代办」「新增未解决问题」「取消勾选已完成代办」「撤销问题解决」
-- [ ] 实现恢复链：`recheck` 节点仅当前驱全部 `completed` 时可进入 `active` 且 `awaitingConfirm=true`
-- [ ] 实现「确认完成」：跳过完成条件校验直接转 `completed`
-- [ ] 生成隐式回退的自动原因文本
+- [x] 实现显式回退 `rollbackTo(nodeId, reason)`：目标 → `active` 且 `awaitingConfirm=false`；其后 `completed`/`recheck`/`active` → `recheck`；其后 `pending` 保持 `pending`
+- [x] 合法回退目标限定为「已完成节点」或「当前推进点」，其余节点保持原样
+- [x] 回退原因文本与时间写入目标节点及所有被降级节点
+- [x] 实现隐式回退判定：白名单为「新增未完成代办」「新增未解决问题」「取消勾选已完成代办」「撤销问题解决」
+- [x] 实现恢复链：`recheck` 节点仅当前驱全部 `completed` 时可进入 `active` 且 `awaitingConfirm=true`
+- [x] 实现「标记完成」`completeNode`：校验完成条件，不满足则不修改状态
+- [x] 实现「确认完成」`confirmNode`：跳过完成条件校验直接转 `completed`
+- [x] 实现 `applyContentEdit`：待确认节点被内容编辑破坏完成条件时清空 `awaitingConfirm`
+- [x] 生成隐式回退的自动原因文本
 
 **测试清单**：
 
-- [ ] 回退已完成节点：目标变为 `active` 且 `awaitingConfirm=false`
-- [ ] 回退目标后的 `completed` 节点全部变为 `recheck`
-- [ ] 回退目标后的 `active` 节点变为 `recheck`
-- [ ] 回退目标后的 `pending` 节点保持 `pending`
-- [ ] 回退不影响目标之前的节点
-- [ ] 回退原因写入目标节点
-- [ ] 回退原因写入每个被降级节点
-- [ ] 回退后下游节点的内容（代办、问题、描述）完整保留
-- [ ] 回退后路线内 `active` 唯一
-- [ ] 新增未完成代办触发回退
-- [ ] 新增未解决问题触发回退
-- [ ] 取消勾选已完成代办触发回退
-- [ ] 撤销问题解决触发回退
-- [ ] 删除代办不触发回退
-- [ ] 删除问题不触发回退
-- [ ] 编辑标题描述不触发回退
-- [ ] 新增已完成代办不触发回退
-- [ ] 对 `recheck` 节点执行上述操作不触发新的回退
-- [ ] `recheck` 节点前驱未全部完成时不可恢复
-- [ ] `recheck` 节点前驱全部完成时可恢复且 `awaitingConfirm=true`
-- [ ] 确认完成后节点变为 `completed`
-- [ ] 确认完成跳过后续链推进到下一个 `recheck`
-- [ ] 隐式回退生成的原因文本包含具体操作与内容
+- [x] 回退已完成节点：目标变为 `active` 且 `awaitingConfirm=false`
+- [x] 回退目标后的 `completed` 节点全部变为 `recheck`
+- [x] 回退目标后的 `active` 节点变为 `recheck`
+- [x] 回退目标后的 `pending` 节点保持 `pending`
+- [x] 回退不影响目标之前的节点
+- [x] 回退原因写入目标节点
+- [x] 回退原因写入每个被降级节点
+- [x] 回退后下游节点的内容（代办、问题、描述）完整保留
+- [x] 回退后路线内 `active` 唯一
+- [x] 回退当前推进点时它保持 `active` 但转为需要真做完
+- [x] 回退未轮到的 `recheck` 节点不改变任何状态
+- [x] 新增未完成代办触发回退
+- [x] 新增未解决问题触发回退
+- [x] 取消勾选已完成代办触发回退
+- [x] 撤销问题解决触发回退
+- [x] 删除代办不触发回退
+- [x] 删除问题不触发回退
+- [x] 编辑标题描述不触发回退
+- [x] 新增已完成代办不触发回退
+- [x] 对 `recheck` 节点执行上述操作不触发新的回退
+- [x] `recheck` 节点前驱未全部完成时不可恢复
+- [x] `recheck` 节点前驱全部完成时可恢复且 `awaitingConfirm=true`
+- [x] 确认完成后节点变为 `completed`
+- [x] 确认完成跳过后续链推进到下一个 `recheck`
+- [x] 恢复链可逐个走通直至整条路线完成
+- [x] 隐式回退生成的原因文本包含具体操作与内容
+- [x] 待确认节点被内容编辑破坏完成条件时清空 `awaitingConfirm`
 
 **验收**：以上用例全绿；回退后重新确认链可完整走通。
 

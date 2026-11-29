@@ -176,7 +176,12 @@ recomputeStatuses(trackId, nodes) => Map<NodeId, { status, awaitingConfirm }>
 
 ### 4.3 回退规则
 
-**回退目标**：节点 `status` 为 `completed` 或 `recheck`。`pending` 与 `active` 节点不提供回退按钮——尚未推进过，没有可退回的东西。
+**回退目标**：只能是**已完成节点**，或**当前推进点本身**。
+
+- 已完成节点位于路线的已完成前缀内，回退它不会与既有推进点冲突。
+- 当前推进点本身可回退，用于表达「这一步要重做，而不是直接确认」——回退后该节点 `awaitingConfirm = false`，必须真把代办与问题做完。
+- 尚未轮到的 `recheck` 节点不是合法回退目标：它上游还有未确认的节点，回退到它会产生两个推进点。此时应回退到上游的已完成节点或推进点。
+- `pending` 节点不提供回退按钮——尚未推进过，没有可退回的东西。
 
 **回退后**：
 
@@ -184,7 +189,9 @@ recomputeStatuses(trackId, nodes) => Map<NodeId, { status, awaitingConfirm }>
 | --- | --- |
 | → `active`，`awaitingConfirm = false`（必须真把代办与问题做完） | 状态为 `completed` / `recheck` / `active` 的一律 → `recheck`；状态为 `pending` 的保持 `pending` |
 
-回退原因文本与时间写入目标节点及其所有被降级的下游节点。
+回退目标之前的节点不受影响。
+
+**回退后推进点唯一**：回退完成后重算，路线内 `active` 节点仍然唯一。
 
 **恢复链**：下游 `recheck` 节点只有在**所有前驱节点均已 `completed`** 时才可能成为第一个非完成节点而进入 `active` 状态。这自然形成一条顺序恢复链：下游节点必须逐个重新确认，不能跳过。
 
@@ -209,6 +216,8 @@ recomputeStatuses(trackId, nodes) => Map<NodeId, { status, awaitingConfirm }>
 - 给 `completed` 节点新增一个**已完成**的代办
 - 对已解决的问题重复标记解决
 
+**待确认节点的内容编辑**：处于 `awaitingConfirm = true` 的节点若被编辑且该编辑让完成条件由真变假（新增未完成代办、新增未解决问题、取消勾选已完成代办、撤销问题解决），其 `awaitingConfirm` 会被清为 `false`。否则「确认完成」会借跳过校验之名，把新加的未完成内容直接带过。
+
 ### 4.5 节点操作对状态的影响矩阵
 
 | 操作 | pending | active | completed | recheck |
@@ -221,7 +230,7 @@ recomputeStatuses(trackId, nodes) => Map<NodeId, { status, awaitingConfirm }>
 | 编辑标题/描述/负责人/截止日期 | 无变化 | 无变化 | 无变化 | 无变化 |
 | 标记完成 | 不可用 | 满足条件时可用 | 不可用 | 不可用 |
 | 确认完成 | 不可用 | `awaitingConfirm=true` 时可用 | 不可用 | 不可用 |
-| 回退此节点 | 不可用 | 不可用 | 可用 | 可用 |
+| 回退此节点 | 不可用 | 可用 | 可用 | 可用 |
 | 删除节点 | 可用 | 可用 | 不可用（需先回退） | 可用 |
 
 ---
@@ -289,10 +298,10 @@ recomputeStatuses(trackId, nodes) => Map<NodeId, { status, awaitingConfirm }>
 | 节点状态 | 标记完成 | 确认完成 | 回退此节点 | 删除节点 |
 | --- | --- | --- | --- | --- |
 | `pending` | 不显示 | 不显示 | 不显示 | 可用 |
-| `active`（`awaitingConfirm=false`） | 显示；不满足完成条件时禁用，并提示缺少什么 | 不显示 | 不显示 | 可用 |
-| `active`（`awaitingConfirm=true`） | 不显示 | 显示，可用 | 不显示 | 可用 |
+| `active`（`awaitingConfirm=false`） | 显示；不满足完成条件时禁用，并提示缺少什么 | 不显示 | 显示，可用 | 可用 |
+| `active`（`awaitingConfirm=true`） | 不显示 | 显示，可用 | 显示，可用 | 可用 |
 | `completed` | 不显示 | 不显示 | 显示，可用 | 禁用，需先回退 |
-| `recheck` | 不显示 | 不显示 | 显示，可用 | 可用 |
+| `recheck`（尚未轮到推进点） | 不显示 | 不显示 | 不显示 | 可用 |
 
 ### 6.6 文案
 

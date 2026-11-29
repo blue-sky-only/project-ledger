@@ -34,7 +34,7 @@ export function recomputeStatuses(
       activeAssigned = true
       result.set(node.id, {
         status: 'active',
-        awaitingConfirm: node.status === 'recheck',
+        awaitingConfirm: deriveAwaitingConfirm(node),
       })
       continue
     }
@@ -46,4 +46,33 @@ export function recomputeStatuses(
   }
 
   return result
+}
+
+/**
+ * 推导某个节点在成为推进点时是否处于「待重新确认」状态。
+ *
+ * - persisted 状态为 recheck：它曾完成过、被回退降级，恢复时跳过完成条件校验；
+ * - persisted 状态为 active：保留已有的 awaitingConfirm，使重算保持幂等；
+ * - 其余（pending / completed）：false，必须真把代办与问题做完。
+ */
+function deriveAwaitingConfirm(node: Node): boolean {
+  if (node.status === 'recheck') return true
+  if (node.status === 'active') return node.awaitingConfirm
+  return false
+}
+
+/**
+ * 将重算结果写回节点列表，返回新的节点数组。
+ *
+ * 任何改变节点集合或节点状态的操作结束后都必须调用它，
+ * 以保证「已完成节点构成路线前缀」与「推进点唯一」两条不变式。
+ */
+export function applyStatuses(nodes: readonly Node[], trackId: string): Node[] {
+  const states = recomputeStatuses(trackId, nodes)
+
+  return nodes.map((node) => {
+    const state = states.get(node.id)
+    if (!state) return node
+    return { ...node, status: state.status, awaitingConfirm: state.awaitingConfirm }
+  })
 }
