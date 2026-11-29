@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { Project } from '@/domain/types'
+import { GearPanel } from './GearPanel'
 import { ProjectMenu } from './ProjectMenu'
 import { RailMenu, type RailMenuAnchor } from './RailMenu'
 
@@ -41,10 +42,23 @@ export function ProjectRail({
   onCreate,
   onRename,
   onDelete,
+  onExportBackup,
+  onRequestImportBackup,
+  onRequestFolderImport,
+  directorySupported,
+  directoryName,
+  directoryPermission,
+  onSelectDirectory,
+  onReauthorizeDirectory,
+  onImportDirectory,
 }: ProjectRailProps) {
   /** 当前展开的工程菜单 */
   const [menu, setMenu] = useState<{ projectId: string; anchor: RailMenuAnchor } | null>(null)
   const menuProject = menu ? projects.find((project) => project.id === menu.projectId) : undefined
+  /** 齿轮面板是否展开 */
+  const [gearOpen, setGearOpen] = useState(false)
+  /** 齿轮按钮元素，作为面板的定位锚点 */
+  const gearRef = useRef<HTMLButtonElement | null>(null)
 
   return (
     <nav className="project-rail" aria-label="工程列表">
@@ -67,6 +81,27 @@ export function ProjectRail({
             </option>
           ))}
         </select>
+
+        {/* 窄屏没有工程列表，用这个入口呼出当前工程的菜单 */}
+        <button
+          type="button"
+          className="project-rail__compact-more"
+          aria-label="当前工程的更多操作"
+          aria-haspopup="menu"
+          disabled={selectedProjectId === null}
+          onClick={(event) => {
+            if (!selectedProjectId) return
+            setGearOpen(false)
+            const element = event.currentTarget
+            setMenu((current) =>
+              current?.projectId === selectedProjectId
+                ? null
+                : { projectId: selectedProjectId, anchor: { kind: 'element', element } },
+            )
+          }}
+        >
+          ⋯
+        </button>
       </div>
 
       <ul className="project-rail__list">
@@ -83,6 +118,7 @@ export function ProjectRail({
               onClick={() => onSelect(project.id)}
               onContextMenu={(event) => {
                 event.preventDefault()
+                setGearOpen(false)
                 setMenu({
                   projectId: project.id,
                   anchor: { kind: 'point', x: event.clientX, y: event.clientY },
@@ -98,10 +134,14 @@ export function ProjectRail({
               aria-label={`${project.name} 的更多操作`}
               aria-haspopup="menu"
               onClick={(event) => {
-                setMenu({
-                  projectId: project.id,
-                  anchor: { kind: 'element', element: event.currentTarget },
-                })
+                setGearOpen(false)
+                const element = event.currentTarget
+                // 再次点击同一个「⋯」按钮时收起菜单
+                setMenu((current) =>
+                  current?.projectId === project.id
+                    ? null
+                    : { projectId: project.id, anchor: { kind: 'element', element } },
+                )
               }}
             >
               ⋯
@@ -125,11 +165,37 @@ export function ProjectRail({
           className="project-rail__gear"
           aria-label="数据与目录设置"
           aria-haspopup="menu"
-          aria-expanded={false}
+          aria-expanded={gearOpen}
+          ref={gearRef}
+          onClick={() => {
+            setMenu(null)
+            setGearOpen((open) => !open)
+          }}
         >
           ⚙
         </button>
       </div>
+
+      {gearOpen && gearRef.current ? (
+        <RailMenu
+          anchor={{ kind: 'element', element: gearRef.current }}
+          placement="right"
+          label="数据与目录"
+          onClose={() => setGearOpen(false)}
+        >
+          <GearPanel
+            directorySupported={directorySupported}
+            directoryName={directoryName}
+            directoryPermission={directoryPermission}
+            onSelectDirectory={onSelectDirectory}
+            onReauthorizeDirectory={onReauthorizeDirectory}
+            onImportDirectory={onImportDirectory}
+            onRequestFolderImport={onRequestFolderImport}
+            onExportBackup={onExportBackup}
+            onRequestImportBackup={onRequestImportBackup}
+          />
+        </RailMenu>
+      ) : null}
 
       {menu && menuProject ? (
         <RailMenu

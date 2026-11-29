@@ -1053,6 +1053,14 @@
     display: none;
   }
 
+  .project-rail__compact {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1 1 140px;
+    min-width: 0;
+  }
+
   .project-rail__select {
     display: block;
     flex: 1 1 140px;
@@ -1067,48 +1075,32 @@
     color: var(--ink-text);
   }
 
-  .project-rail__actions {
-    flex-direction: row;
-    margin-top: 0;
+  .project-rail__compact-more {
+    flex: 0 0 auto;
+    background: none;
+    border: 1px solid var(--rule);
+    padding: 4px 8px;
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--ink-muted);
   }
 
-  .project-rail__actions .button,
-  .project-rail__create {
-    white-space: nowrap;
+  .project-rail__compact-more:disabled {
+    color: var(--ink-ghost);
+    cursor: not-allowed;
   }
 
-  .project-rail__create {
-    margin-top: 0;
+  .project-rail__footer {
     margin-left: auto;
-  }
-
-  .project-rail__data {
-    flex-direction: row;
-    align-items: center;
-    flex-wrap: wrap;
-    width: 100%;
     margin-top: 0;
+    padding-top: 0;
+    border-top: none;
   }
 
-  .project-rail__directory {
-    flex-direction: row;
-    flex-wrap: wrap;
-    width: 100%;
-    padding-bottom: 0;
-    margin-bottom: 0;
-    border-bottom: none;
-  }
-
-  .project-rail__directory-label {
-    flex: 1 1 100%;
-  }
-
-  .project-rail__file-label {
-    text-align: left;
-  }
-
-  .project-rail__message {
-    flex: 1 1 100%;
+  .project-rail__create {
+    flex: 0 0 auto;
+    margin-top: 0;
+    white-space: nowrap;
   }
 
   .lanes {

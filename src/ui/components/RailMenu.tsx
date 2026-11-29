@@ -83,14 +83,17 @@ export function RailMenu({ anchor, placement, label, onClose, children }: RailMe
     first?.focus()
   }, [])
 
-  // 点击浮层外部关闭
+  // 点击浮层外部关闭。锚点元素本身不算外部，由它自己控制开合。
   useEffect(() => {
     function handlePointerDown(event: MouseEvent) {
-      if (!panelRef.current?.contains(event.target as Node)) onClose()
+      const target = event.target as Node
+      if (panelRef.current?.contains(target)) return
+      if (anchor.kind === 'element' && anchor.element.contains(target)) return
+      onClose()
     }
     document.addEventListener('mousedown', handlePointerDown)
     return () => document.removeEventListener('mousedown', handlePointerDown)
-  }, [onClose])
+  }, [anchor, onClose])
 
   // 页面滚动时关闭，避免锚点移位导致定位错乱
   useEffect(() => {
