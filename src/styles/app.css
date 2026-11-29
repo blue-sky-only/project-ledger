@@ -199,6 +199,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  position: relative;
 }
 
 .name-form__label {
@@ -542,6 +543,7 @@
   margin-bottom: 8px;
   background: var(--paper);
   border: 1px solid var(--rule);
+  position: relative;
 }
 
 .drawer__form-actions {
@@ -559,6 +561,14 @@
   padding: 8px;
   background: var(--paper);
   border: 1px solid var(--rule);
+  position: relative;
+}
+
+/* 表单内的关闭按钮不压住标题与输入框 */
+.drawer__form .close-button,
+.drawer__edit-form .close-button {
+  top: 4px;
+  right: 4px;
 }
 
 .drawer__item-actions {
@@ -822,6 +832,25 @@
 
 /* ---------- 浮层与确认框 ---------- */
 
+/* 浮层与展开表单右上角的关闭按钮 */
+.close-button {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  background: none;
+  border: none;
+  padding: 0 4px;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.close-button:hover {
+  color: var(--ink-text);
+}
+
+
 .overlay {
   position: fixed;
   inset: 0;
@@ -852,6 +881,12 @@
   padding: 20px;
   box-shadow: 0 8px 24px rgba(60, 50, 30, 0.14);
   z-index: 20;
+}
+
+/* 确认框内的关闭按钮避开标题 */
+.confirm .close-button {
+  top: 12px;
+  right: 12px;
 }
 
 .confirm__title {

@@ -1,10 +1,13 @@
 import { useState } from 'react'
+import { ESC_PRIORITY, useEscapeClose } from '@/ui/escape'
+import { CloseButton } from './CloseButton'
 
 /**
  * 名称录入表单。
  *
  * 用于新建工程、新建路线、新建节点。
  * 名称必填，去除首尾空格后为空时报「标题不能为空」。
+ * 右上角提供关闭按钮，按 Esc 也可直接关闭。
  */
 export interface NameFormProps {
   /** 表单标题，如「工程名称」 */
@@ -21,6 +24,9 @@ export function NameForm({ label, submitLabel, onSubmit, onCancel }: NameFormPro
 
   const inputId = `name-form-${label}`
 
+  // Esc 关闭表单，不留下弹层。
+  useEscapeClose(onCancel, ESC_PRIORITY.dialog)
+
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault()
     const result = onSubmit(name)
@@ -34,6 +40,7 @@ export function NameForm({ label, submitLabel, onSubmit, onCancel }: NameFormPro
 
   return (
     <form className="name-form" onSubmit={handleSubmit}>
+      <CloseButton label="关闭名称表单" onClick={onCancel} />
       <label className="name-form__label" htmlFor={inputId}>
         {label}
       </label>

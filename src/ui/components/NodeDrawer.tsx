@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Issue, Node, Todo } from '@/domain/types'
+import { ESC_PRIORITY, useEscapeClose } from '@/ui/escape'
+import { CloseButton } from './CloseButton'
 
 export interface NodeDrawerProps {
   node: Node
@@ -210,6 +212,43 @@ export function NodeDrawer({
     setResolveError(null)
   }
 
+  // 抽屉内是否展开了表单；展开时 Esc 只收起表单，不关闭抽屉。
+  const hasOpenForm =
+    resolvingIssueId !== null ||
+    editingIssueId !== null ||
+    editingTodoId !== null ||
+    addingIssue ||
+    addingTodo ||
+    rollingBack
+
+  /** 收起当前展开的表单，按展开顺序从内到外 */
+  function closeTopForm() {
+    if (resolvingIssueId !== null) {
+      cancelResolveIssue()
+      return
+    }
+    if (editingIssueId !== null || editingTodoId !== null) {
+      cancelEdit()
+      return
+    }
+    if (addingIssue) {
+      setAddingIssue(false)
+      setError(null)
+      return
+    }
+    if (addingTodo) {
+      setAddingTodo(false)
+      setError(null)
+      return
+    }
+    if (rollingBack) {
+      setRollingBack(false)
+      setError(null)
+    }
+  }
+
+  useEscapeClose(closeTopForm, ESC_PRIORITY.form, hasOpenForm)
+
   function handleResolveIssue(event: React.FormEvent) {
     event.preventDefault()
     if (!resolvingIssueId) return
@@ -309,6 +348,13 @@ export function NodeDrawer({
 
           {addingTodo ? (
             <form className="drawer__form" onSubmit={handleAddTodo}>
+              <CloseButton
+                label="关闭新增代办"
+                onClick={() => {
+                  setAddingTodo(false)
+                  setError(null)
+                }}
+              />
               <label className="drawer__label" htmlFor="drawer-todo">
                 代办内容
               </label>
@@ -346,6 +392,7 @@ export function NodeDrawer({
               <li key={todo.id} className="drawer__list-item">
                 {editingTodoId === todo.id ? (
                   <form className="drawer__edit-form" onSubmit={handleUpdateTodo}>
+                    <CloseButton label="关闭代办编辑" onClick={cancelEdit} />
                     <input
                       className="drawer__input"
                       type="text"
@@ -415,6 +462,13 @@ export function NodeDrawer({
 
           {addingIssue ? (
             <form className="drawer__form" onSubmit={handleAddIssue}>
+              <CloseButton
+                label="关闭新增问题"
+                onClick={() => {
+                  setAddingIssue(false)
+                  setError(null)
+                }}
+              />
               <label className="drawer__label" htmlFor="drawer-issue">
                 问题标题
               </label>
@@ -452,6 +506,7 @@ export function NodeDrawer({
               <li key={issue.id} className="drawer__list-item drawer__list-item--issue">
                 {editingIssueId === issue.id ? (
                   <form className="drawer__edit-form" onSubmit={handleUpdateIssue}>
+                    <CloseButton label="关闭问题编辑" onClick={cancelEdit} />
                     <input
                       className="drawer__input"
                       type="text"
@@ -506,6 +561,7 @@ export function NodeDrawer({
                     </div>
                     {issue.status === 'open' && resolvingIssueId === issue.id ? (
                       <form className="drawer__edit-form" onSubmit={handleResolveIssue}>
+                        <CloseButton label="关闭解决说明" onClick={cancelResolveIssue} />
                         <label className="drawer__label" htmlFor={`drawer-resolve-${issue.id}`}>
                           解决说明
                         </label>
@@ -623,6 +679,13 @@ export function NodeDrawer({
 
         {rollingBack ? (
           <form className="drawer__form" onSubmit={handleRollback}>
+            <CloseButton
+              label="关闭回退原因"
+              onClick={() => {
+                setRollingBack(false)
+                setError(null)
+              }}
+            />
             <label className="drawer__label" htmlFor="drawer-rollback">
               回退原因
             </label>

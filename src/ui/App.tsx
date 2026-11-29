@@ -16,6 +16,7 @@ import { TrackLanes } from './components/TrackLanes'
 import { ConfirmDialog } from './components/ConfirmDialog'
 import { NodeDrawer } from './components/NodeDrawer'
 import { MoveNodeDialog } from './components/MoveNodeDialog'
+import { ESC_PRIORITY, useEscapeClose } from './escape'
 
 export interface AppProps {
   /** 界面测试可注入自定义 store；运行时使用默认的本地数据 */
@@ -71,19 +72,12 @@ export function App({ harness, directory = nativeDirectoryPort }: AppProps = {})
     }
   }, [store, state.loaded])
 
-  // Esc 关闭详情抽屉
-  useEffect(() => {
-    if (!state.selectedNodeId) return
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        store.selectNode(null)
-      }
-    }
-
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [store, state.selectedNodeId])
+  // Esc 关闭详情抽屉。抽屉内展开的表单与页面上的弹出层优先级更高，先于抽屉响应。
+  useEscapeClose(
+    () => store.selectNode(null),
+    ESC_PRIORITY.drawer,
+    state.selectedNodeId !== null,
+  )
 
   // 抽屉打开时把焦点移入，关闭时回到触发的节点块
   useEffect(() => {
