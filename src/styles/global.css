@@ -1,0 +1,96 @@
+/*
+ * 全局样式与设计令牌。
+ * 令牌定义严格对应 DESIGN.md 第 2 节「设计令牌」，修改前先更新该文档。
+ */
+
+:root {
+  /* 纸面与墨色（结构性） */
+  --paper: #f6f2e8;
+  --paper-grid: #e9e2d2;
+  --paper-panel: #fdfbf5;
+  --paper-rail: #efe8d8;
+  --paper-sunken: #f4efe3;
+  --rule: #cfc4ab;
+  --rule-soft: #d8cfba;
+  --rule-faint: #e0d7c2;
+  --ink: #3f3a30;
+  --ink-text: #2c2a24;
+  --ink-muted: #6b6455;
+  --ink-faint: #8a7f68;
+  --ink-ghost: #a49b88;
+
+  /* 状态色（语义性，仅此五个） */
+  --done: #5f8a58;
+  --done-bg: #e6efe3;
+  --active: #b8860b;
+  --active-bg: #fdf6e3;
+  --recheck: #a5443f;
+  --recheck-bg: #fbe9e9;
+  --pending: #a49b88;
+  --pending-bg: #f4efe3;
+  --progress-track: #e7dfcd;
+
+  /* 字体 */
+  --font-title: "Songti SC", "STSong", Georgia, serif;
+  --font-body: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-data: ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* 尺寸 */
+  --rail-width: 200px;
+  --drawer-width: 380px;
+  --node-radius: 2px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  background-color: var(--paper);
+  /* 横格纸：15px 行距、1px 线的重复渐变 */
+  background-image: repeating-linear-gradient(
+    var(--paper) 0 15px,
+    var(--paper-grid) 15px 16px
+  );
+  color: var(--ink-text);
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-title);
+  font-weight: 600;
+  line-height: 1.35;
+  margin: 0;
+}
+
+button {
+  font-family: inherit;
+  font-size: inherit;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
