@@ -1,4 +1,5 @@
 import type { LedgerDb } from './db'
+import type { LedgerRepository } from './repository'
 import type { Issue, Node, Project, Todo, Track } from '@/domain/types'
 
 /**
@@ -7,7 +8,7 @@ import type { Issue, Node, Project, Todo, Track } from '@/domain/types'
  * 仓储负责持久化与级联删除，不含业务规则；
  * 业务规则由 src/domain 纯函数负责，两层互不依赖方向。
  */
-export class LedgerRepo {
+export class LedgerRepo implements LedgerRepository {
   constructor(readonly db: LedgerDb) {}
 
   // ---------- 项目 ----------
