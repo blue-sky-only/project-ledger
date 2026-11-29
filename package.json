@@ -15,9 +15,9 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "keywords": ["工程管理", "看板", "工作流", "本地优先"],
+  "author": "blue-sky-only",
+  "license": "UNLICENSED",
   "type": "module",
   "dependencies": {
     "dexie": "^4.4.7",
