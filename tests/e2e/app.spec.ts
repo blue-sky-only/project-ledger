@@ -21,9 +21,10 @@ async function resetApp(page: import('@playwright/test').Page) {
 
   // 逐个删除已有工程
   for (;;) {
-    const deleteButton = page.getByRole('button', { name: '删除工程', exact: true })
-    if ((await deleteButton.count()) === 0) break
-    await deleteButton.click()
+    const moreButtons = page.getByRole('button', { name: /的更多操作$/ })
+    if ((await moreButtons.count()) === 0) break
+    await moreButtons.first().click()
+    await page.getByRole('menuitem', { name: '删除工程', exact: true }).click()
     await page.getByRole('button', { name: '确认删除', exact: true }).click()
     await page.waitForTimeout(100)
   }
@@ -76,6 +77,11 @@ async function clickButton(page: import('@playwright/test').Page, name: string) 
   await page.getByRole('button', { name, exact: true }).click()
 }
 
+/** 打开齿轮数据与目录面板 */
+async function openGearPanel(page: import('@playwright/test').Page) {
+  await page.getByRole('button', { name: '数据与目录设置', exact: true }).click()
+}
+
 /** 填写表单字段 */
 async function fillField(page: import('@playwright/test').Page, label: string, value: string) {
   await page.getByLabel(label, { exact: true }).fill(value)
@@ -110,7 +116,7 @@ test.describe('工程项目推进台账', () => {
     await fillField(page, '工程名称', '滨江厂房改造')
     await clickButton(page, '创建工程')
 
-    await expect(page.getByRole('button', { name: '滨江厂房改造' })).toBeVisible()
+    await expect(page.getByRole('button', { name: '滨江厂房改造', exact: true })).toBeVisible()
 
     await clickButton(page, '新建路线')
     await fillField(page, '路线名称', '土建路线')
@@ -300,7 +306,8 @@ test.describe('工程项目推进台账', () => {
     await createProjectWithNodes(page, ['基础验收'])
 
     const downloadPromise = page.waitForEvent('download')
-    await clickButton(page, '导出备份')
+    await openGearPanel(page)
+    await page.getByRole('menuitem', { name: '导出备份', exact: true }).click()
     const download = await downloadPromise
     const backupPath = testInfo.outputPath('backup.json')
     await download.saveAs(backupPath)
@@ -321,8 +328,8 @@ test.describe('工程项目推进台账', () => {
     await expect(page.getByRole('dialog', { name: '导入备份' })).toBeVisible()
     await clickButton(page, '确认导入')
 
-    await expect(page.getByRole('button', { name: '滨江厂房改造' })).toBeVisible()
-    await expect(page.getByRole('button', { name: '待替换工程' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: '滨江厂房改造', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: '待替换工程', exact: true })).toHaveCount(0)
   })
 
   test('从项目文件夹导入工程', async ({ page }, testInfo) => {
@@ -352,7 +359,7 @@ test.describe('工程项目推进台账', () => {
     await expect(page.getByRole('dialog', { name: '导入备份' })).toBeVisible()
     await clickButton(page, '确认导入')
 
-    await expect(page.getByRole('button', { name: '导入工程' })).toBeVisible()
+    await expect(page.getByRole('button', { name: '导入工程', exact: true })).toBeVisible()
   })
 
   test('不支持目录选择时保留 JSON 备份入口', async ({ page }) => {
@@ -365,9 +372,10 @@ test.describe('工程项目推进台账', () => {
     await page.goto('/')
     await page.waitForLoadState('networkidle')
 
-    await expect(page.getByRole('button', { name: '导出备份' })).toBeVisible()
+    await openGearPanel(page)
+    await expect(page.getByRole('menuitem', { name: '导出备份' })).toBeVisible()
     await expect(page.getByText(/项目目录/)).toHaveCount(0)
-    await expect(page.getByRole('button', { name: '从项目文件夹导入' })).toBeVisible()
+    await expect(page.getByRole('menuitem', { name: '从项目文件夹导入' })).toBeVisible()
     await expect(page.getByRole('button', { name: '导入项目文件夹' })).toBeVisible()
   })
 
@@ -387,7 +395,7 @@ test.describe('工程项目推进台账', () => {
 
     await page.reload()
 
-    await expect(page.getByRole('button', { name: '滨江厂房改造' })).toBeVisible()
+    await expect(page.getByRole('button', { name: '滨江厂房改造', exact: true })).toBeVisible()
     await expect(page.getByRole('heading', { name: '土建路线' })).toBeVisible()
   })
 
@@ -422,6 +430,27 @@ test.describe('工程项目推进台账', () => {
       .locator('.drawer')
       .evaluate((element) => getComputedStyle(element).animationDuration)
     expect(parseFloat(reduced)).toBeLessThan(0.01)
+  })
+
+  test('工程过多时列表独立滚动且底部固定条保持可见', async ({ page }) => {
+    // 压低窗口高度，让工程列表必然溢出
+    await page.setViewportSize({ width: 1280, height: 400 })
+
+    for (const name of ['工程一', '工程二', '工程三', '工程四', '工程五', '工程六', '工程七', '工程八', '工程九', '工程十', '工程十一', '工程十二']) {
+      await clickButton(page, '新建工程')
+      await fillField(page, '工程名称', name)
+      await clickButton(page, '创建工程')
+    }
+
+    const list = page.locator('.project-rail__list')
+    await expect
+      .poll(async () => list.evaluate((element) => element.scrollHeight > element.clientHeight))
+      .toBe(true)
+
+    // 列表可滚动到底部，底部固定条仍在视口内
+    await list.evaluate((element) => element.scrollTo(0, element.scrollHeight))
+    await expect(page.getByRole('button', { name: '新建工程', exact: true })).toBeInViewport()
+    await expect(page.getByRole('button', { name: '数据与目录设置', exact: true })).toBeInViewport()
   })
 
   test('窄屏：项目栏收起为下拉选择且页面不横向溢出', async ({ page }) => {

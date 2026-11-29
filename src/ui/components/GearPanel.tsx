@@ -40,7 +40,7 @@ export function GearPanel({
     <>
       <p className="rail-menu__status">
         {directorySupported
-          ? `项目目录：${directoryName ?? '未设置'}`
+          ? `项目目录：${directoryName || '未设置'}`
           : '当前浏览器不支持目录自动同步'}
       </p>
       <div className="rail-menu__separator" role="none" />
