@@ -1,4 +1,5 @@
-import { readFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 
 /**
@@ -324,6 +325,36 @@ test.describe('工程项目推进台账', () => {
     await expect(page.getByRole('button', { name: '待替换工程' })).toHaveCount(0)
   })
 
+  test('从项目文件夹导入工程', async ({ page }, testInfo) => {
+    const root = testInfo.outputPath('项目根目录')
+    const projectDir = join(root, '导入工程')
+    await mkdir(projectDir, { recursive: true })
+    await writeFile(
+      join(projectDir, 'project.json'),
+      JSON.stringify({
+        format: 'project-ledger/project',
+        version: 1,
+        exportedAt: '2026-11-29T00:00:00.000Z',
+        project: {
+          id: 'p-folder',
+          name: '导入工程',
+          createdAt: '2026-11-29T00:00:00.000Z',
+          updatedAt: '2026-11-29T00:00:00.000Z',
+        },
+        tracks: [],
+        nodes: [],
+        todos: [],
+        issues: [],
+      }),
+    )
+
+    await page.getByLabel('选择项目文件夹').setInputFiles(root)
+    await expect(page.getByRole('dialog', { name: '导入备份' })).toBeVisible()
+    await clickButton(page, '确认导入')
+
+    await expect(page.getByRole('button', { name: '导入工程' })).toBeVisible()
+  })
+
   test('不支持目录选择时保留 JSON 备份入口', async ({ page }) => {
     await page.addInitScript(() => {
       Object.defineProperty(window, 'showDirectoryPicker', {
@@ -336,6 +367,8 @@ test.describe('工程项目推进台账', () => {
 
     await expect(page.getByRole('button', { name: '导出备份' })).toBeVisible()
     await expect(page.getByText(/项目目录/)).toHaveCount(0)
+    await expect(page.getByRole('button', { name: '从项目文件夹导入' })).toBeVisible()
+    await expect(page.getByRole('button', { name: '导入项目文件夹' })).toBeVisible()
   })
 
   test('数据在刷新后仍然保留', async ({ page }) => {

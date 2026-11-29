@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { ProjectBundle } from '@/data/backup'
+import { PROJECT_FILE_FORMAT, PROJECT_FILE_VERSION, type ProjectBundle } from '@/data/backup'
 import type { DirectoryPort } from '@/data/directoryPort'
 import { App } from '@/ui/App'
 import { createTestHarness } from '@/ui/testHarness'
@@ -22,6 +22,32 @@ function makeBundle(): ProjectBundle {
   }
 }
 
+function projectFileJson(id: string, name: string): string {
+  return JSON.stringify({
+    format: PROJECT_FILE_FORMAT,
+    version: PROJECT_FILE_VERSION,
+    exportedAt: '2026-11-29T00:00:00.000Z',
+    project: {
+      id,
+      name,
+      createdAt: '2026-11-29T00:00:00.000Z',
+      updatedAt: '2026-11-29T00:00:00.000Z',
+    },
+    tracks: [],
+    nodes: [],
+    todos: [],
+    issues: [],
+  })
+}
+
+function folderFile(path: string, content: string): File {
+  const file = new File([content], path.split('/').pop() ?? 'project.json', {
+    type: 'application/json',
+  })
+  Object.defineProperty(file, 'webkitRelativePath', { value: path })
+  return file
+}
+
 function makePort(overrides: Partial<DirectoryPort> = {}): DirectoryPort {
   const root = new FakeDirectoryHandle('项目根目录')
   return {
@@ -37,10 +63,20 @@ function makePort(overrides: Partial<DirectoryPort> = {}): DirectoryPort {
 }
 
 describe('项目目录界面', () => {
-  it('浏览器不支持目录时隐藏目录入口', () => {
+  it('浏览器不支持目录时提供文件夹导入入口', () => {
     render(<App harness={createTestHarness()} directory={makePort({ supported: () => false })} />)
 
-    expect(screen.queryByText(/项目目录/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '选择项目目录' })).not.toBeInTheDocument()
+    expect(screen.getByText('当前浏览器不支持目录自动同步')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '从项目文件夹导入' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '导入项目文件夹' })).toBeInTheDocument()
+  })
+
+  it('空状态提供导入已有数据的入口', () => {
+    render(<App harness={createTestHarness()} directory={makePort()} />)
+
+    expect(screen.getByRole('button', { name: '导入备份文件' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '导入项目目录' })).toBeInTheDocument()
   })
 
   it('支持目录时展示入口，选择后显示目录名', async () => {
@@ -114,6 +150,29 @@ describe('项目目录界面', () => {
       },
       { timeout: 2500 },
     )
+  })
+
+  it('从项目文件夹导入工程', async () => {
+    const user = userEvent.setup()
+    const harness = createTestHarness()
+    render(
+      <App
+        harness={harness}
+        directory={makePort({ supported: () => false })}
+      />,
+    )
+
+    await user.upload(screen.getByLabelText('选择项目文件夹'), [
+      folderFile('项目根目录/导入工程/project.json', projectFileJson('p-folder', '导入工程')),
+    ])
+
+    expect(await screen.findByRole('dialog', { name: '导入备份' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '确认导入' }))
+
+    await waitFor(() => {
+      expect(harness.getState().projects.map((p) => p.name)).toEqual(['导入工程'])
+    })
+    expect(harness.getState().projects[0]?.directoryName).toBe('导入工程')
   })
 
   it('目录中没有工程数据时给出提示', async () => {

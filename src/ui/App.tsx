@@ -3,6 +3,7 @@ import { parseBackup, serializeBackup, type ProjectBundle } from '@/data/backup'
 import { db } from '@/data/db'
 import type { DirectoryHandleLike } from '@/data/directory'
 import { nativeDirectoryPort, type DirectoryPort } from '@/data/directoryPort'
+import { parseProjectFolder } from '@/data/folderImport'
 import { LedgerRepo } from '@/data/repo'
 import { useDirectorySync } from './useDirectorySync'
 import type { DirectorySyncStatus } from './directorySync'
@@ -59,6 +60,8 @@ export function App({ harness, directory = nativeDirectoryPort }: AppProps = {})
   const [importRoot, setImportRoot] = useState<DirectoryHandleLike | null>(null)
   /** 打开抽屉前的触发元素，抽屉关闭后焦点回到这里 */
   const lastTriggerRef = useRef<HTMLElement | null>(null)
+  const backupInputRef = useRef<HTMLInputElement | null>(null)
+  const folderInputRef = useRef<HTMLInputElement | null>(null)
 
   const directorySupported = directory.supported()
 
@@ -227,6 +230,23 @@ export function App({ harness, directory = nativeDirectoryPort }: AppProps = {})
     }
   }
 
+  /** 读取项目文件夹并进入确认流程 */
+  async function handleImportFolder(files: readonly File[]) {
+    const result = await parseProjectFolder(files)
+    if (result.bundles.length === 0) {
+      setDataMessage(
+        result.errors[0] ? `导入失败：${result.errors[0]}` : '文件夹中没有找到工程数据',
+      )
+      return
+    }
+
+    setImportRoot(null)
+    setImportBundles(result.bundles)
+    setDataMessage(
+      result.errors.length > 0 ? `有 ${result.errors.length} 个工程文件无法读取，已跳过` : null,
+    )
+  }
+
   /** 读取备份文件并进入确认流程 */
   async function handleImportBackup(file: File) {
     try {
@@ -392,6 +412,36 @@ export function App({ harness, directory = nativeDirectoryPort }: AppProps = {})
           onAction={() => {
             void handleStartCreateProject()
           }}
+          extra={
+            <div className="empty-state__imports">
+              <button
+                type="button"
+                className="button button--small"
+                onClick={() => backupInputRef.current?.click()}
+              >
+                导入备份文件
+              </button>
+              {directorySupported ? (
+                <button
+                  type="button"
+                  className="button button--small"
+                  onClick={() => {
+                    void handleImportDirectory()
+                  }}
+                >
+                  导入项目目录
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="button button--small"
+                  onClick={() => folderInputRef.current?.click()}
+                >
+                  导入项目文件夹
+                </button>
+              )}
+            </div>
+          }
         />
       )
     }
@@ -507,9 +557,8 @@ export function App({ harness, directory = nativeDirectoryPort }: AppProps = {})
         onRename={(projectId) => setPending({ kind: 'rename-project', projectId })}
         onDelete={(projectId) => setPending({ kind: 'delete-project', projectId })}
         onExportBackup={handleExportBackup}
-        onImportBackup={(file) => {
-          void handleImportBackup(file)
-        }}
+        onRequestImportBackup={() => backupInputRef.current?.click()}
+        onRequestFolderImport={() => folderInputRef.current?.click()}
         dataMessage={dataMessage}
         directorySupported={directorySupported}
         directoryName={rootDirectory?.name ?? null}
@@ -642,6 +691,39 @@ export function App({ harness, directory = nativeDirectoryPort }: AppProps = {})
           onCancel={() => setPending(null)}
         />
       ) : null}
+
+      <input
+        ref={backupInputRef}
+        className="hidden-file-input"
+        type="file"
+        accept=".json,application/json"
+        aria-label="选择备份文件"
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          if (file) {
+            void handleImportBackup(file)
+          }
+          event.target.value = ''
+        }}
+      />
+      <input
+        ref={(element) => {
+          folderInputRef.current = element
+          if (element) {
+            element.setAttribute('webkitdirectory', '')
+            element.setAttribute('directory', '')
+          }
+        }}
+        className="hidden-file-input"
+        type="file"
+        multiple
+        aria-label="选择项目文件夹"
+        onChange={(event) => {
+          const files = [...(event.target.files ?? [])]
+          event.target.value = ''
+          void handleImportFolder(files)
+        }}
+      />
     </div>
   )
 }

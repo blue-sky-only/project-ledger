@@ -172,6 +172,25 @@
   margin: 0 0 16px;
 }
 
+.empty-state__extra {
+  margin-top: 12px;
+}
+
+.empty-state__imports {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* 隐藏的文件与文件夹选择输入，由按钮触发 */
+.hidden-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* ---------- 表单 ---------- */
 
 .name-form {

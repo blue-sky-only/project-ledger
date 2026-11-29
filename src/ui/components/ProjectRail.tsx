@@ -9,8 +9,10 @@ export interface ProjectRailProps {
   onDelete: (projectId: string) => void
   /** 导出全量备份文件 */
   onExportBackup: () => void
-  /** 导入备份文件 */
-  onImportBackup: (file: File) => void
+  /** 触发选择备份文件 */
+  onRequestImportBackup: () => void
+  /** 触发选择项目文件夹（不支持目录 API 时） */
+  onRequestFolderImport: () => void
   /** 数据操作的结果或错误提示 */
   dataMessage?: string | null
   /** 浏览器是否支持项目目录 */
@@ -37,7 +39,8 @@ export function ProjectRail({
   onRename,
   onDelete,
   onExportBackup,
-  onImportBackup,
+  onRequestImportBackup,
+  onRequestFolderImport,
   dataMessage,
   directorySupported,
   directoryName,
@@ -133,25 +136,25 @@ export function ProjectRail({
               从项目目录导入
             </button>
           </div>
-        ) : null}
+        ) : (
+          <div className="project-rail__directory">
+            <p className="project-rail__directory-label">当前浏览器不支持目录自动同步</p>
+            <button
+              type="button"
+              className="project-rail__create"
+              onClick={onRequestFolderImport}
+            >
+              从项目文件夹导入
+            </button>
+          </div>
+        )}
 
         <button type="button" className="project-rail__create" onClick={onExportBackup}>
           导出备份
         </button>
-        <label className="project-rail__create project-rail__file-label">
+        <button type="button" className="project-rail__create" onClick={onRequestImportBackup}>
           导入备份
-          <input
-            className="project-rail__file"
-            type="file"
-            accept=".json,application/json"
-            aria-label="选择备份文件"
-            onChange={(event) => {
-              const file = event.target.files?.[0]
-              if (file) onImportBackup(file)
-              event.target.value = ''
-            }}
-          />
-        </label>
+        </button>
         {dataMessage ? (
           <p className="project-rail__message" role="status">
             {dataMessage}
