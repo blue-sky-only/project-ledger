@@ -1,7 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { parseBackup, serializeBackup, type ProjectBundle } from '@/data/backup'
 import { db } from '@/data/db'
+import type { DirectoryHandleLike } from '@/data/directory'
+import { nativeDirectoryPort, type DirectoryPort } from '@/data/directoryPort'
 import { LedgerRepo } from '@/data/repo'
+import { useDirectorySync } from './useDirectorySync'
+import type { DirectorySyncStatus } from './directorySync'
 import { LedgerStore } from './store'
 import { useLedgerState } from './useLedgerState'
 import { EmptyState } from './components/EmptyState'
@@ -15,6 +19,8 @@ import { MoveNodeDialog } from './components/MoveNodeDialog'
 export interface AppProps {
   /** 界面测试可注入自定义 store；运行时使用默认的本地数据 */
   harness?: LedgerStore
+  /** 界面测试可注入目录能力；运行时使用浏览器原生实现 */
+  directory?: DirectoryPort
 }
 
 /** 正在录入名称的层级 */
@@ -30,7 +36,7 @@ type PendingAction =
   | { kind: 'move-node'; nodeId: string }
   | null
 
-export function App({ harness }: AppProps = {}) {
+export function App({ harness, directory = nativeDirectoryPort }: AppProps = {}) {
   const store = harness ?? defaultStore
   const state = useLedgerState(store)
   const [formLevel, setFormLevel] = useState<FormLevel>(null)
@@ -41,8 +47,20 @@ export function App({ harness }: AppProps = {}) {
   const [importBundles, setImportBundles] = useState<ProjectBundle[] | null>(null)
   /** 备份操作的结果或错误提示 */
   const [dataMessage, setDataMessage] = useState<string | null>(null)
+  /** 当前绑定的项目根目录 */
+  const [rootDirectory, setRootDirectory] = useState<DirectoryHandleLike | null>(null)
+  /** 项目根目录的授权状态 */
+  const [directoryPermission, setDirectoryPermission] = useState<
+    PermissionState | 'unknown'
+  >('unknown')
+  /** 重新授权后触发一次同步 */
+  const [directoryEpoch, setDirectoryEpoch] = useState(0)
+  /** 从项目目录导入时待绑定的根目录 */
+  const [importRoot, setImportRoot] = useState<DirectoryHandleLike | null>(null)
   /** 打开抽屉前的触发元素，抽屉关闭后焦点回到这里 */
   const lastTriggerRef = useRef<HTMLElement | null>(null)
+
+  const directorySupported = directory.supported()
 
   useEffect(() => {
     if (!state.loaded) {
@@ -75,11 +93,122 @@ export function App({ harness }: AppProps = {}) {
     }
   }, [state.selectedNodeId])
 
+  // 恢复上次绑定的项目根目录，并检查授权状态
+  useEffect(() => {
+    if (!directorySupported) return
+    let cancelled = false
+
+    void (async () => {
+      const stored = await directory.loadRoot()
+      if (cancelled || !stored) return
+
+      setRootDirectory(stored)
+      const status = await directory.queryPermission(stored)
+      if (cancelled) return
+
+      setDirectoryPermission(status)
+      if (status !== 'granted') {
+        setDataMessage('项目目录需要重新授权后才能自动写入')
+      }
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [directory, directorySupported])
+
+  const handleDirectoryStatus = useCallback((status: DirectorySyncStatus) => {
+    if (status.kind === 'permission') {
+      setDirectoryPermission('prompt')
+      setDataMessage('项目目录需要重新授权后才能自动写入')
+    } else if (status.kind === 'error') {
+      setDataMessage(status.message ?? '写入项目目录失败')
+    }
+  }, [])
+
+  // 数据变更后自动写入项目目录
+  useDirectorySync(store, rootDirectory, handleDirectoryStatus, directoryEpoch)
+
   const selectedProject = state.projects.find((p) => p.id === state.selectedProjectId)
   const selectedNode = state.nodes.find((n) => n.id === state.selectedNodeId)
   const movingNode =
     pending?.kind === 'move-node' ? state.nodes.find((n) => n.id === pending.nodeId) : undefined
   const projectTracks = state.tracks.filter((t) => t.projectId === state.selectedProjectId)
+
+  /** 绑定并保存项目根目录 */
+  async function adoptRoot(handle: DirectoryHandleLike): Promise<PermissionState> {
+    setRootDirectory(handle)
+    await directory.saveRoot(handle)
+
+    const status = await directory.queryPermission(handle)
+    setDirectoryPermission(status)
+    setDirectoryEpoch((value) => value + 1)
+    return status
+  }
+
+  /** 新建工程前，首次使用时提示选择项目目录 */
+  async function handleStartCreateProject() {
+    if (directorySupported && !rootDirectory) {
+      const handle = await directory.pickRoot()
+      if (handle) {
+        const status = await adoptRoot(handle)
+        setDataMessage(
+          status === 'granted' ? '已绑定项目目录' : '项目目录需要授权后才能自动写入',
+        )
+      }
+    }
+
+    setFormLevel('project')
+  }
+
+  async function handleSelectDirectory() {
+    const handle = await directory.pickRoot()
+    if (!handle) return
+
+    const status = await adoptRoot(handle)
+    setDataMessage(status === 'granted' ? '已绑定项目目录' : '项目目录需要授权后才能自动写入')
+  }
+
+  async function handleReauthorizeDirectory() {
+    if (!rootDirectory) return
+
+    const status = await directory.requestPermission(rootDirectory)
+    setDirectoryPermission(status)
+
+    if (status === 'granted') {
+      setDirectoryEpoch((value) => value + 1)
+      setDataMessage('项目目录已授权')
+    } else {
+      setDataMessage('未获得项目目录写入权限')
+    }
+  }
+
+  /** 扫描项目目录并进入导入确认 */
+  async function handleImportDirectory() {
+    const handle = await directory.pickRoot()
+    if (!handle) return
+
+    let status = await directory.queryPermission(handle)
+    if (status !== 'granted') {
+      status = await directory.requestPermission(handle)
+    }
+    if (status !== 'granted') {
+      setDataMessage('未获得项目目录读取权限')
+      return
+    }
+
+    const result = await directory.scan(handle)
+    if (result.bundles.length === 0) {
+      setDataMessage(result.errors[0] ? `导入失败：${result.errors[0]}` : '目录中没有找到工程数据')
+      return
+    }
+
+    setImportRoot(handle)
+    setImportBundles(result.bundles)
+    setDataMessage(
+      result.errors.length > 0 ? `有 ${result.errors.length} 个工程目录无法读取，已跳过` : null,
+    )
+  }
 
   /** 导出全量备份为 JSON 文件 */
   function handleExportBackup() {
@@ -114,10 +243,18 @@ export function App({ harness }: AppProps = {}) {
     if (!importBundles) return
 
     const bundles = importBundles
+    const sourceRoot = importRoot
     setImportBundles(null)
+    setImportRoot(null)
+
     try {
       await store.importBundles(bundles)
-      setDataMessage('已导入备份')
+      if (sourceRoot) {
+        const status = await adoptRoot(sourceRoot)
+        setDataMessage(status === 'granted' ? '已导入并绑定项目目录' : '已导入备份')
+      } else {
+        setDataMessage('已导入备份')
+      }
     } catch {
       setDataMessage('导入失败，数据未写入浏览器存储')
     }
@@ -252,7 +389,9 @@ export function App({ harness }: AppProps = {}) {
           title="还没有工程"
           description="新建一个工程，把路线和节点记进来。"
           actionLabel="新建第一个工程"
-          onAction={() => setFormLevel('project')}
+          onAction={() => {
+            void handleStartCreateProject()
+          }}
         />
       )
     }
@@ -362,7 +501,9 @@ export function App({ harness }: AppProps = {}) {
           setFormLevel(null)
           setPending(null)
         }}
-        onCreate={() => setFormLevel('project')}
+        onCreate={() => {
+          void handleStartCreateProject()
+        }}
         onRename={(projectId) => setPending({ kind: 'rename-project', projectId })}
         onDelete={(projectId) => setPending({ kind: 'delete-project', projectId })}
         onExportBackup={handleExportBackup}
@@ -370,6 +511,18 @@ export function App({ harness }: AppProps = {}) {
           void handleImportBackup(file)
         }}
         dataMessage={dataMessage}
+        directorySupported={directorySupported}
+        directoryName={rootDirectory?.name ?? null}
+        directoryPermission={directoryPermission}
+        onSelectDirectory={() => {
+          void handleSelectDirectory()
+        }}
+        onReauthorizeDirectory={() => {
+          void handleReauthorizeDirectory()
+        }}
+        onImportDirectory={() => {
+          void handleImportDirectory()
+        }}
       />
 
       <main className="lanes">{renderContent()}</main>
@@ -476,7 +629,10 @@ export function App({ harness }: AppProps = {}) {
           onConfirm={() => {
             void handleConfirmImport()
           }}
-          onCancel={() => setImportBundles(null)}
+          onCancel={() => {
+            setImportBundles(null)
+            setImportRoot(null)
+          }}
         />
       ) : confirm ? (
         <ConfirmDialog

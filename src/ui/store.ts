@@ -202,6 +202,27 @@ export class LedgerStore {
     return { ok: true }
   }
 
+  /**
+   * 记录工程绑定的目录名。
+   *
+   * 目录名由项目根目录同步逻辑生成，工程改名时也会更新。
+   */
+  setProjectDirectoryName(projectId: string, directoryName: string): ActionResult {
+    const project = this.state.projects.find((p) => p.id === projectId)
+    if (!project) return { ok: false, error: '工程不存在' }
+
+    const trimmed = directoryName.trim()
+    if (!trimmed) return { ok: false, error: '目录名不能为空' }
+    if (project.directoryName === trimmed) return { ok: true }
+
+    const updated: Project = { ...project, directoryName: trimmed, updatedAt: nowIso() }
+    this.setState({
+      projects: this.state.projects.map((p) => (p.id === projectId ? updated : p)),
+    })
+    this.enqueue(() => this.repo.putProject(updated))
+    return { ok: true }
+  }
+
   /** 删除工程并级联删除其下全部内容 */
   deleteProject(projectId: string): ActionResult {
     const project = this.state.projects.find((p) => p.id === projectId)

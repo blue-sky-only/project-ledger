@@ -2,10 +2,15 @@ import { describe, expect, it } from 'vitest'
 import {
   BACKUP_FORMAT,
   BACKUP_VERSION,
+  PROJECT_FILE_FORMAT,
+  PROJECT_FILE_VERSION,
   buildBackup,
+  buildProjectFile,
   groupIntoBundles,
   parseBackup,
+  parseProjectFile,
   serializeBackup,
+  serializeProjectFile,
 } from '@/data/backup'
 import type { Issue, Node, Project, Todo, Track } from '@/domain/types'
 
@@ -179,3 +184,47 @@ describe('备份序列化与解析', () => {
     ).toThrow('备份文件中的工程数据不完整')
   })
 })
+
+describe('单工程目录文件', () => {
+  const bundle = groupIntoBundles(makeData())[0]!
+
+  it('生成的文件包含工程格式与版本', () => {
+    const file = buildProjectFile(bundle, '2026-11-29T12:00:00.000Z')
+
+    expect(file.format).toBe(PROJECT_FILE_FORMAT)
+    expect(file.version).toBe(PROJECT_FILE_VERSION)
+    expect(file.project.id).toBe('p1')
+    expect(file.tracks).toHaveLength(1)
+  })
+
+  it('序列化后可以完整解析回来', () => {
+    const text = serializeProjectFile(bundle, '2026-11-29T12:00:00.000Z')
+
+    expect(parseProjectFile(text)).toEqual(bundle)
+  })
+
+  it('格式错误时拒绝', () => {
+    expect(() =>
+      parseProjectFile(JSON.stringify({ format: BACKUP_FORMAT, version: 1, project: bundle.project })),
+    ).toThrow('不是本应用的工程目录文件')
+  })
+
+  it('版本错误时拒绝', () => {
+    expect(() =>
+      parseProjectFile(
+        JSON.stringify({
+          format: PROJECT_FILE_FORMAT,
+          version: 99,
+          project: bundle.project,
+        }),
+      ),
+    ).toThrow('工程目录文件版本不受支持')
+  })
+
+  it('工程数据不完整时拒绝', () => {
+    expect(() =>
+      parseProjectFile(JSON.stringify({ format: PROJECT_FILE_FORMAT, version: 1, project: {} })),
+    ).toThrow('工程目录文件中的工程数据不完整')
+  })
+})
+

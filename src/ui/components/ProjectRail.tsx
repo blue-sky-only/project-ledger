@@ -13,6 +13,15 @@ export interface ProjectRailProps {
   onImportBackup: (file: File) => void
   /** 数据操作的结果或错误提示 */
   dataMessage?: string | null
+  /** 浏览器是否支持项目目录 */
+  directorySupported: boolean
+  /** 当前绑定的项目根目录名 */
+  directoryName: string | null
+  /** 项目目录的授权状态 */
+  directoryPermission: PermissionState | 'unknown'
+  onSelectDirectory: () => void
+  onReauthorizeDirectory: () => void
+  onImportDirectory: () => void
 }
 
 /**
@@ -30,6 +39,12 @@ export function ProjectRail({
   onExportBackup,
   onImportBackup,
   dataMessage,
+  directorySupported,
+  directoryName,
+  directoryPermission,
+  onSelectDirectory,
+  onReauthorizeDirectory,
+  onImportDirectory,
 }: ProjectRailProps) {
   const selected = projects.find((p) => p.id === selectedProjectId)
 
@@ -97,6 +112,29 @@ export function ProjectRail({
       </button>
 
       <div className="project-rail__data">
+        {directorySupported ? (
+          <div className="project-rail__directory">
+            <p className="project-rail__directory-label">
+              项目目录：{directoryName ?? '未设置'}
+            </p>
+            <button type="button" className="project-rail__create" onClick={onSelectDirectory}>
+              {directoryName ? '更换项目目录' : '选择项目目录'}
+            </button>
+            {directoryName && directoryPermission !== 'granted' ? (
+              <button
+                type="button"
+                className="project-rail__create"
+                onClick={onReauthorizeDirectory}
+              >
+                重新授权项目目录
+              </button>
+            ) : null}
+            <button type="button" className="project-rail__create" onClick={onImportDirectory}>
+              从项目目录导入
+            </button>
+          </div>
+        ) : null}
+
         <button type="button" className="project-rail__create" onClick={onExportBackup}>
           导出备份
         </button>

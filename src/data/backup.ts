@@ -4,6 +4,10 @@ import type { Issue, Node, Project, Todo, Track } from '@/domain/types'
 export const BACKUP_FORMAT = 'project-ledger/backup'
 /** 备份文件的结构版本 */
 export const BACKUP_VERSION = 1
+/** 单个工程目录文件的格式标识 */
+export const PROJECT_FILE_FORMAT = 'project-ledger/project'
+/** 单个工程目录文件的结构版本 */
+export const PROJECT_FILE_VERSION = 1
 
 /** 一个工程及其全部明细数据 */
 export interface ProjectBundle {
@@ -20,6 +24,18 @@ export interface BackupFile {
   version: typeof BACKUP_VERSION
   exportedAt: string
   projects: ProjectBundle[]
+}
+
+/** 单个工程目录文件的结构 */
+export interface ProjectFile {
+  format: typeof PROJECT_FILE_FORMAT
+  version: typeof PROJECT_FILE_VERSION
+  exportedAt: string
+  project: Project
+  tracks: Track[]
+  nodes: Node[]
+  todos: Todo[]
+  issues: Issue[]
 }
 
 /** 分组所需的扁平数据 */
@@ -72,6 +88,54 @@ export function serializeBackup(
   exportedAt: string = new Date().toISOString(),
 ): string {
   return JSON.stringify(buildBackup(data, exportedAt), null, 2)
+}
+
+/** 构建单个工程目录文件 */
+export function buildProjectFile(
+  bundle: ProjectBundle,
+  exportedAt: string = new Date().toISOString(),
+): ProjectFile {
+  return {
+    format: PROJECT_FILE_FORMAT,
+    version: PROJECT_FILE_VERSION,
+    exportedAt,
+    project: bundle.project,
+    tracks: [...bundle.tracks],
+    nodes: [...bundle.nodes],
+    todos: [...bundle.todos],
+    issues: [...bundle.issues],
+  }
+}
+
+/** 序列化单个工程目录文件 */
+export function serializeProjectFile(
+  bundle: ProjectBundle,
+  exportedAt: string = new Date().toISOString(),
+): string {
+  return JSON.stringify(buildProjectFile(bundle, exportedAt), null, 2)
+}
+
+/** 解析并校验单个工程目录文件 */
+export function parseProjectFile(text: string): ProjectBundle {
+  let raw: unknown
+  try {
+    raw = JSON.parse(text)
+  } catch {
+    throw new Error('文件不是有效的 JSON')
+  }
+
+  if (!isRecord(raw) || raw.format !== PROJECT_FILE_FORMAT) {
+    throw new Error('不是本应用的工程目录文件')
+  }
+  if (raw.version !== PROJECT_FILE_VERSION) {
+    throw new Error('工程目录文件版本不受支持')
+  }
+
+  try {
+    return normalizeBundle(raw)
+  } catch {
+    throw new Error('工程目录文件中的工程数据不完整')
+  }
 }
 
 /**

@@ -1,6 +1,12 @@
 import Dexie, { type Table } from 'dexie'
 import type { Issue, Node, Project, Todo, Track } from '@/domain/types'
 
+/** 应用设置项，目前用于保存项目根目录句柄 */
+export interface LedgerSetting {
+  key: string
+  value: unknown
+}
+
 /**
  * 本地数据层。
  *
@@ -12,6 +18,7 @@ export class LedgerDb extends Dexie {
   nodes!: Table<Node, string>
   todos!: Table<Todo, string>
   issues!: Table<Issue, string>
+  settings!: Table<LedgerSetting, string>
 
   constructor(name = 'project-ledger') {
     super(name)
@@ -21,6 +28,9 @@ export class LedgerDb extends Dexie {
       nodes: 'id, trackId, order, status',
       todos: 'id, nodeId, done',
       issues: 'id, nodeId, status',
+    })
+    this.version(2).stores({
+      settings: 'key',
     })
   }
 }

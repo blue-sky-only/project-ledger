@@ -324,6 +324,20 @@ test.describe('工程项目推进台账', () => {
     await expect(page.getByRole('button', { name: '待替换工程' })).toHaveCount(0)
   })
 
+  test('不支持目录选择时保留 JSON 备份入口', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'showDirectoryPicker', {
+        value: undefined,
+        configurable: true,
+      })
+    })
+    await page.goto('/')
+    await page.waitForLoadState('networkidle')
+
+    await expect(page.getByRole('button', { name: '导出备份' })).toBeVisible()
+    await expect(page.getByText(/项目目录/)).toHaveCount(0)
+  })
+
   test('数据在刷新后仍然保留', async ({ page }) => {
     await clickButton(page, '新建第一个工程')
     await fillField(page, '工程名称', '滨江厂房改造')

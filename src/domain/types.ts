@@ -15,6 +15,8 @@ export interface Project {
   id: string
   name: string
   description?: string
+  /** 绑定的工程目录名；未绑定项目根目录时为空 */
+  directoryName?: string
   createdAt: string
   updatedAt: string
 }

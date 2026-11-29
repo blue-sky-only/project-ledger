@@ -568,6 +568,34 @@ describe('LedgerStore', () => {
     })
   })
 
+  describe('工程目录', () => {
+    it('记录工程目录名并持久化', async () => {
+      const repo = new InMemoryRepo()
+      const store = new LedgerStore(repo)
+      store.createProject('滨江厂房改造')
+      const projectId = store.getState().projects[0]?.id ?? ''
+
+      const result = store.setProjectDirectoryName(projectId, '滨江厂房改造')
+
+      expect(result.ok).toBe(true)
+      expect(store.getState().projects[0]?.directoryName).toBe('滨江厂房改造')
+      await store.flush()
+      expect((await repo.getProject(projectId))?.directoryName).toBe('滨江厂房改造')
+    })
+
+    it('目录名为空时拒绝', () => {
+      const store = new LedgerStore(new InMemoryRepo())
+      store.createProject('滨江厂房改造')
+      const projectId = store.getState().projects[0]?.id ?? ''
+
+      const result = store.setProjectDirectoryName(projectId, '  ')
+
+      expect(result.ok).toBe(false)
+      expect(result.error).toBe('目录名不能为空')
+      expect(store.getState().projects[0]?.directoryName).toBeUndefined()
+    })
+  })
+
   describe('备份导入', () => {
     const project: Project = {
       id: 'p-import',
