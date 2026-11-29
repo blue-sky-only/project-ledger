@@ -11,9 +11,11 @@ export interface NodeDrawerProps {
   onUpdate: (patch: Partial<Pick<Node, 'title' | 'description' | 'owner' | 'dueDate'>>) => void
   onDelete: () => void
   onAddTodo: (title: string) => { ok: boolean; error?: string }
+  onUpdateTodo: (todoId: string, title: string) => { ok: boolean; error?: string }
   onToggleTodo: (todoId: string, done: boolean) => void
   onRemoveTodo: (todoId: string) => void
   onAddIssue: (title: string, description?: string) => { ok: boolean; error?: string }
+  onUpdateIssue: (issueId: string, title: string) => { ok: boolean; error?: string }
   onResolveIssue: (issueId: string, resolution?: string) => void
   onReopenIssue: (issueId: string) => void
   onRemoveIssue: (issueId: string) => void
@@ -36,9 +38,11 @@ export function NodeDrawer({
   onUpdate,
   onDelete,
   onAddTodo,
+  onUpdateTodo,
   onToggleTodo,
   onRemoveTodo,
   onAddIssue,
+  onUpdateIssue,
   onResolveIssue,
   onReopenIssue,
   onRemoveIssue,
@@ -56,6 +60,11 @@ export function NodeDrawer({
   const [todoTitle, setTodoTitle] = useState('')
   const [issueTitle, setIssueTitle] = useState('')
   const [error, setError] = useState<string | null>(null)
+  /** 正在编辑的代办或问题，同一时刻只编辑一项 */
+  const [editingTodoId, setEditingTodoId] = useState<string | null>(null)
+  const [editingIssueId, setEditingIssueId] = useState<string | null>(null)
+  const [editTitle, setEditTitle] = useState('')
+  const [editError, setEditError] = useState<string | null>(null)
 
   // 抽屉保持打开时切换到另一个节点，重置为当前节点的内容与表单状态。
   // 只在节点变化时重置，避免覆盖用户正在输入的本地值。
@@ -70,6 +79,10 @@ export function NodeDrawer({
     setTodoTitle('')
     setIssueTitle('')
     setError(null)
+    setEditingTodoId(null)
+    setEditingIssueId(null)
+    setEditTitle('')
+    setEditError(null)
   }, [node.id])
 
   // 完成条件：全部代办已勾选完成，且全部问题已解决。
@@ -100,6 +113,57 @@ export function NodeDrawer({
     setError(null)
     setIssueTitle('')
     setAddingIssue(false)
+  }
+
+  /** 开始编辑代办标题 */
+  function startEditTodo(todo: Todo) {
+    setEditingTodoId(todo.id)
+    setEditingIssueId(null)
+    setEditTitle(todo.title)
+    setEditError(null)
+    setAddingTodo(false)
+    setAddingIssue(false)
+  }
+
+  /** 开始编辑问题标题 */
+  function startEditIssue(issue: Issue) {
+    setEditingIssueId(issue.id)
+    setEditingTodoId(null)
+    setEditTitle(issue.title)
+    setEditError(null)
+    setAddingTodo(false)
+    setAddingIssue(false)
+  }
+
+  function cancelEdit() {
+    setEditingTodoId(null)
+    setEditingIssueId(null)
+    setEditTitle('')
+    setEditError(null)
+  }
+
+  function handleUpdateTodo(event: React.FormEvent) {
+    event.preventDefault()
+    if (!editingTodoId) return
+
+    const result = onUpdateTodo(editingTodoId, editTitle)
+    if (!result.ok) {
+      setEditError(result.error ?? '标题不能为空')
+      return
+    }
+    cancelEdit()
+  }
+
+  function handleUpdateIssue(event: React.FormEvent) {
+    event.preventDefault()
+    if (!editingIssueId) return
+
+    const result = onUpdateIssue(editingIssueId, editTitle)
+    if (!result.ok) {
+      setEditError(result.error ?? '标题不能为空')
+      return
+    }
+    cancelEdit()
   }
 
   function handleRollback(event: React.FormEvent) {
@@ -219,23 +283,62 @@ export function NodeDrawer({
           <ul className="drawer__list">
             {todos.map((todo) => (
               <li key={todo.id} className="drawer__list-item">
-                <label className="drawer__check">
-                  <input
-                    type="checkbox"
-                    checked={todo.done}
-                    aria-label={todo.title}
-                    onChange={(event) => onToggleTodo(todo.id, event.target.checked)}
-                  />
-                  <span className={todo.done ? 'drawer__todo--done' : undefined}>{todo.title}</span>
-                </label>
-                <button
-                  type="button"
-                  className="drawer__remove"
-                  aria-label={`删除代办 ${todo.title}`}
-                  onClick={() => onRemoveTodo(todo.id)}
-                >
-                  ×
-                </button>
+                {editingTodoId === todo.id ? (
+                  <form className="drawer__edit-form" onSubmit={handleUpdateTodo}>
+                    <input
+                      className="drawer__input"
+                      type="text"
+                      aria-label="代办内容"
+                      value={editTitle}
+                      onChange={(event) => {
+                        setEditTitle(event.target.value)
+                        setEditError(null)
+                      }}
+                      autoFocus
+                    />
+                    {editError ? <p className="drawer__error">{editError}</p> : null}
+                    <div className="drawer__form-actions">
+                      <button type="button" className="button button--small" onClick={cancelEdit}>
+                        取消
+                      </button>
+                      <button type="submit" className="button button--small button--primary">
+                        保存
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <>
+                    <label className="drawer__check">
+                      <input
+                        type="checkbox"
+                        checked={todo.done}
+                        aria-label={todo.title}
+                        onChange={(event) => onToggleTodo(todo.id, event.target.checked)}
+                      />
+                      <span className={todo.done ? 'drawer__todo--done' : undefined}>
+                        {todo.title}
+                      </span>
+                    </label>
+                    <div className="drawer__item-actions">
+                      <button
+                        type="button"
+                        className="drawer__section-action"
+                        aria-label={`编辑代办 ${todo.title}`}
+                        onClick={() => startEditTodo(todo)}
+                      >
+                        编辑
+                      </button>
+                      <button
+                        type="button"
+                        className="drawer__remove"
+                        aria-label={`删除代办 ${todo.title}`}
+                        onClick={() => onRemoveTodo(todo.id)}
+                      >
+                        ×
+                      </button>
+                    </div>
+                  </>
+                )}
               </li>
             ))}
           </ul>
@@ -286,41 +389,80 @@ export function NodeDrawer({
           <ul className="drawer__list">
             {issues.map((issue) => (
               <li key={issue.id} className="drawer__list-item drawer__list-item--issue">
-                <div className="drawer__issue">
-                  <span className={issue.status === 'open' ? 'drawer__issue--open' : 'drawer__issue--done'}>
-                    {issue.title}
-                  </span>
-                  {issue.resolution ? (
-                    <span className="drawer__issue-resolution">{issue.resolution}</span>
-                  ) : null}
-                </div>
-                <div className="drawer__issue-actions">
-                  {issue.status === 'open' ? (
-                    <button
-                      type="button"
-                      className="drawer__section-action"
-                      onClick={() => onResolveIssue(issue.id)}
-                    >
-                      标记解决
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      className="drawer__section-action"
-                      onClick={() => onReopenIssue(issue.id)}
-                    >
-                      撤销解决
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="drawer__remove"
-                    aria-label={`删除问题 ${issue.title}`}
-                    onClick={() => onRemoveIssue(issue.id)}
-                  >
-                    ×
-                  </button>
-                </div>
+                {editingIssueId === issue.id ? (
+                  <form className="drawer__edit-form" onSubmit={handleUpdateIssue}>
+                    <input
+                      className="drawer__input"
+                      type="text"
+                      aria-label="问题标题"
+                      value={editTitle}
+                      onChange={(event) => {
+                        setEditTitle(event.target.value)
+                        setEditError(null)
+                      }}
+                      autoFocus
+                    />
+                    {editError ? <p className="drawer__error">{editError}</p> : null}
+                    <div className="drawer__form-actions">
+                      <button type="button" className="button button--small" onClick={cancelEdit}>
+                        取消
+                      </button>
+                      <button type="submit" className="button button--small button--primary">
+                        保存
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <>
+                    <div className="drawer__issue">
+                      <span
+                        className={
+                          issue.status === 'open' ? 'drawer__issue--open' : 'drawer__issue--done'
+                        }
+                      >
+                        {issue.title}
+                      </span>
+                      {issue.resolution ? (
+                        <span className="drawer__issue-resolution">{issue.resolution}</span>
+                      ) : null}
+                    </div>
+                    <div className="drawer__issue-actions">
+                      <button
+                        type="button"
+                        className="drawer__section-action"
+                        aria-label={`编辑问题 ${issue.title}`}
+                        onClick={() => startEditIssue(issue)}
+                      >
+                        编辑
+                      </button>
+                      {issue.status === 'open' ? (
+                        <button
+                          type="button"
+                          className="drawer__section-action"
+                          onClick={() => onResolveIssue(issue.id)}
+                        >
+                          标记解决
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="drawer__section-action"
+                          onClick={() => onReopenIssue(issue.id)}
+                        >
+                          撤销解决
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="drawer__remove"
+                        aria-label={`删除问题 ${issue.title}`}
+                        onClick={() => onRemoveIssue(issue.id)}
+                      >
+                        ×
+                      </button>
+                    </div>
+                  </>
+                )}
               </li>
             ))}
           </ul>

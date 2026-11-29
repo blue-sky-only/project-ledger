@@ -61,6 +61,61 @@ describe('节点详情抽屉的操作区', () => {
     ])
   })
 
+  it('可以编辑代办标题', async () => {
+    const user = userEvent.setup()
+    await setupWithNodes(user)
+    await openDrawer(user, '基础验收')
+
+    await user.click(screen.getByRole('button', { name: '新增代办' }))
+    await user.type(screen.getByLabelText('代办内容'), '复核测量记录')
+    await user.click(screen.getByRole('button', { name: '添加代办' }))
+
+    await user.click(screen.getByRole('button', { name: '编辑代办 复核测量记录' }))
+    const input = screen.getByLabelText('代办内容')
+    await user.clear(input)
+    await user.type(input, '复核地基检测报告')
+    await user.click(screen.getByRole('button', { name: '保存' }))
+
+    expect(screen.getByText('复核地基检测报告')).toBeInTheDocument()
+    expect(screen.queryByText('复核测量记录')).not.toBeInTheDocument()
+  })
+
+  it('代办标题为空时提示且不保存', async () => {
+    const user = userEvent.setup()
+    const harness = await setupWithNodes(user)
+    await openDrawer(user, '基础验收')
+
+    await user.click(screen.getByRole('button', { name: '新增代办' }))
+    await user.type(screen.getByLabelText('代办内容'), '复核测量记录')
+    await user.click(screen.getByRole('button', { name: '添加代办' }))
+
+    await user.click(screen.getByRole('button', { name: '编辑代办 复核测量记录' }))
+    await user.clear(screen.getByLabelText('代办内容'))
+    await user.click(screen.getByRole('button', { name: '保存' }))
+
+    expect(screen.getByText('标题不能为空')).toBeInTheDocument()
+    expect(harness.getState().todos[0]?.title).toBe('复核测量记录')
+  })
+
+  it('可以编辑问题标题', async () => {
+    const user = userEvent.setup()
+    await setupWithNodes(user)
+    await openDrawer(user, '基础验收')
+
+    await user.click(screen.getByRole('button', { name: '新增问题' }))
+    await user.type(screen.getByLabelText('问题标题'), '临时用电未接驳')
+    await user.click(screen.getByRole('button', { name: '添加问题' }))
+
+    await user.click(screen.getByRole('button', { name: '编辑问题 临时用电未接驳' }))
+    const input = screen.getByLabelText('问题标题')
+    await user.clear(input)
+    await user.type(input, '临时用电已接驳')
+    await user.click(screen.getByRole('button', { name: '保存' }))
+
+    expect(screen.getByText('临时用电已接驳')).toBeInTheDocument()
+    expect(screen.queryByText('临时用电未接驳')).not.toBeInTheDocument()
+  })
+
   it('进行中的节点显示标记完成按钮', async () => {
     const user = userEvent.setup()
     await setupWithNodes(user)

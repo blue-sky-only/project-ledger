@@ -329,6 +329,11 @@ export function App({ harness }: AppProps = {}) {
             void store.flush()
             return result
           }}
+          onUpdateTodo={(todoId, title) => {
+            const result = store.updateTodo(todoId, title)
+            void store.flush()
+            return result
+          }}
           onToggleTodo={(todoId, done) => {
             store.toggleTodo(todoId, done)
             void store.flush()
@@ -339,6 +344,11 @@ export function App({ harness }: AppProps = {}) {
           }}
           onAddIssue={(title) => {
             const result = store.addIssue(selectedNode.id, title)
+            void store.flush()
+            return result
+          }}
+          onUpdateIssue={(issueId, title) => {
+            const result = store.updateIssue(issueId, title)
             void store.flush()
             return result
           }}

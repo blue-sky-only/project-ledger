@@ -237,6 +237,29 @@ test.describe('工程项目推进台账', () => {
     await expect(page.getByText('进行中')).toBeVisible()
   })
 
+  test('编辑代办与问题标题', async ({ page }) => {
+    await createProjectWithNodes(page, ['基础验收'])
+    await clickButton(page, '基础验收')
+
+    await clickButton(page, '新增代办')
+    await fillField(page, '代办内容', '复核测量记录')
+    await clickButton(page, '添加代办')
+
+    await clickButton(page, '编辑代办 复核测量记录')
+    await fillField(page, '代办内容', '复核地基检测报告')
+    await clickButton(page, '保存')
+    await expect(page.getByText('复核地基检测报告')).toBeVisible()
+
+    await clickButton(page, '新增问题')
+    await fillField(page, '问题标题', '临时用电未接驳')
+    await clickButton(page, '添加问题')
+
+    await clickButton(page, '编辑问题 临时用电未接驳')
+    await fillField(page, '问题标题', '临时用电已接驳')
+    await clickButton(page, '保存')
+    await expect(page.getByText('临时用电已接驳')).toBeVisible()
+  })
+
   test('数据在刷新后仍然保留', async ({ page }) => {
     await clickButton(page, '新建第一个工程')
     await fillField(page, '工程名称', '滨江厂房改造')

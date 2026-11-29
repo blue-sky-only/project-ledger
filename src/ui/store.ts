@@ -432,6 +432,26 @@ export class LedgerStore {
     return { ok: true }
   }
 
+  /**
+   * 修改代办标题。
+   *
+   * 编辑标题不改变完成条件，因此不触发隐式回退。
+   */
+  updateTodo(todoId: string, title: string): ActionResult {
+    const todo = this.state.todos.find((t) => t.id === todoId)
+    if (!todo) return { ok: false, error: '代办不存在' }
+
+    const trimmed = title.trim()
+    if (!trimmed) return { ok: false, error: '标题不能为空' }
+
+    const updated: Todo = { ...todo, title: trimmed }
+    this.setState({
+      todos: this.state.todos.map((t) => (t.id === todoId ? updated : t)),
+    })
+    this.enqueue(() => this.repo.putTodo(updated))
+    return { ok: true }
+  }
+
   /** 勾选或取消勾选代办 */
   toggleTodo(todoId: string, done: boolean): ActionResult {
     const todo = this.state.todos.find((t) => t.id === todoId)
@@ -491,6 +511,26 @@ export class LedgerStore {
       status: 'open',
     })
 
+    return { ok: true }
+  }
+
+  /**
+   * 修改问题标题。
+   *
+   * 编辑标题不改变完成条件，因此不触发隐式回退。
+   */
+  updateIssue(issueId: string, title: string): ActionResult {
+    const issue = this.state.issues.find((i) => i.id === issueId)
+    if (!issue) return { ok: false, error: '问题不存在' }
+
+    const trimmed = title.trim()
+    if (!trimmed) return { ok: false, error: '标题不能为空' }
+
+    const updated: Issue = { ...issue, title: trimmed }
+    this.setState({
+      issues: this.state.issues.map((i) => (i.id === issueId ? updated : i)),
+    })
+    this.enqueue(() => this.repo.putIssue(updated))
     return { ok: true }
   }
 

@@ -374,6 +374,102 @@ describe('LedgerStore', () => {
     })
   })
 
+  describe('代办与问题', () => {
+    function setupWithNode() {
+      const repo = new InMemoryRepo()
+      const store = new LedgerStore(repo)
+      store.createProject('滨江厂房改造')
+      const projectId = store.getState().selectedProjectId ?? ''
+      store.createTrack(projectId, '土建路线')
+      const trackId = store.getState().tracks[0]?.id ?? ''
+      store.createNode(trackId, '基础验收')
+      const nodeId = store.getState().nodes[0]?.id ?? ''
+      return { repo, store, nodeId }
+    }
+
+    it('修改代办标题', () => {
+      const { store, nodeId } = setupWithNode()
+      store.addTodo(nodeId, '复核测量记录')
+      const todoId = store.getState().todos[0]?.id ?? ''
+
+      const result = store.updateTodo(todoId, '复核地基检测报告')
+
+      expect(result.ok).toBe(true)
+      expect(store.getState().todos[0]?.title).toBe('复核地基检测报告')
+    })
+
+    it('代办标题为空时拒绝修改', () => {
+      const { store, nodeId } = setupWithNode()
+      store.addTodo(nodeId, '复核测量记录')
+      const todoId = store.getState().todos[0]?.id ?? ''
+
+      const result = store.updateTodo(todoId, '   ')
+
+      expect(result.ok).toBe(false)
+      expect(store.getState().todos[0]?.title).toBe('复核测量记录')
+    })
+
+    it('修改代办标题后持久化', async () => {
+      const { repo, store, nodeId } = setupWithNode()
+      store.addTodo(nodeId, '复核测量记录')
+      const todoId = store.getState().todos[0]?.id ?? ''
+
+      store.updateTodo(todoId, '复核地基检测报告')
+      await store.flush()
+
+      const persisted = await repo.listTodos(nodeId)
+      expect(persisted[0]?.title).toBe('复核地基检测报告')
+    })
+
+    it('修改问题标题', () => {
+      const { store, nodeId } = setupWithNode()
+      store.addIssue(nodeId, '临时用电未接驳')
+      const issueId = store.getState().issues[0]?.id ?? ''
+
+      const result = store.updateIssue(issueId, '临时用电已接驳')
+
+      expect(result.ok).toBe(true)
+      expect(store.getState().issues[0]?.title).toBe('临时用电已接驳')
+    })
+
+    it('问题标题为空时拒绝修改', () => {
+      const { store, nodeId } = setupWithNode()
+      store.addIssue(nodeId, '临时用电未接驳')
+      const issueId = store.getState().issues[0]?.id ?? ''
+
+      const result = store.updateIssue(issueId, ' ')
+
+      expect(result.ok).toBe(false)
+      expect(store.getState().issues[0]?.title).toBe('临时用电未接驳')
+    })
+
+    it('编辑已完成节点的代办标题不触发回退', () => {
+      const { store, nodeId } = setupWithNode()
+      store.addTodo(nodeId, '复核测量记录')
+      const todoId = store.getState().todos[0]?.id ?? ''
+      store.toggleTodo(todoId, true)
+      store.markNodeCompleted(nodeId)
+      expect(store.getState().nodes[0]?.status).toBe('completed')
+
+      store.updateTodo(todoId, '复核地基检测报告')
+
+      expect(store.getState().nodes[0]?.status).toBe('completed')
+    })
+
+    it('编辑已完成节点的问题标题不触发回退', () => {
+      const { store, nodeId } = setupWithNode()
+      store.addIssue(nodeId, '临时用电未接驳')
+      const issueId = store.getState().issues[0]?.id ?? ''
+      store.resolveIssue(issueId)
+      store.markNodeCompleted(nodeId)
+      expect(store.getState().nodes[0]?.status).toBe('completed')
+
+      store.updateIssue(issueId, '临时用电已接驳')
+
+      expect(store.getState().nodes[0]?.status).toBe('completed')
+    })
+  })
+
   describe('持久化', () => {
     it('创建的工程被写入仓储', async () => {
       const repo = new InMemoryRepo()
