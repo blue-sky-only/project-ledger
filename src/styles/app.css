@@ -75,6 +75,29 @@
   color: var(--ink-text);
 }
 
+.project-rail__more {
+  flex: 0 0 auto;
+  background: none;
+  border: none;
+  padding: 2px 4px;
+  font-size: 13px;
+  line-height: 1;
+  color: var(--ink-faint);
+  opacity: 0;
+}
+
+.project-rail__entry:hover .project-rail__more,
+.project-rail__more:focus-visible {
+  opacity: 1;
+}
+
+/* 触屏设备没有悬停，直接显示更多操作入口 */
+@media (hover: none) {
+  .project-rail__more {
+    opacity: 1;
+  }
+}
+
 .project-rail__select {
   display: none;
 }
@@ -121,6 +144,54 @@
 .project-rail__gear[aria-expanded='true'] {
   background: var(--rail-active);
   color: var(--ink-text);
+}
+
+/* ---------- 侧栏浮层 ---------- */
+
+.rail-menu {
+  position: fixed;
+  z-index: 30;
+  min-width: 180px;
+  max-width: 260px;
+  background: var(--paper-panel);
+  border: 1px solid var(--rule);
+  box-shadow: 0 8px 24px rgba(60, 50, 30, 0.14);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rail-menu__item {
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: none;
+  padding: 6px 8px;
+  font-size: 13px;
+  color: var(--ink-text);
+}
+
+.rail-menu__item:hover {
+  background: var(--paper-rail);
+}
+
+.rail-menu__item--danger {
+  color: var(--recheck);
+}
+
+.rail-menu__status {
+  margin: 0;
+  padding: 4px 8px;
+  font-size: 12px;
+  color: var(--ink-muted);
+  word-break: break-word;
+}
+
+.rail-menu__separator {
+  height: 1px;
+  background: var(--rule-faint);
+  margin: 4px 0;
 }
 
 /* ---------- 提示浮层 ---------- */

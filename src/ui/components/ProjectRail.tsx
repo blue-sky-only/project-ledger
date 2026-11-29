@@ -1,4 +1,7 @@
+import { useState } from 'react'
 import type { Project } from '@/domain/types'
+import { ProjectMenu } from './ProjectMenu'
+import { RailMenu, type RailMenuAnchor } from './RailMenu'
 
 export interface ProjectRailProps {
   projects: readonly Project[]
@@ -29,13 +32,20 @@ export interface ProjectRailProps {
  *
  * 分为固定标题、独立滚动的工程列表与底部固定条三段：
  * 工程数量增长时只滚动列表，底部的新建入口与齿轮入口始终可见。
+ * 工程的重命名与删除由右键菜单或工程项上的「⋯」按钮呼出。
  */
 export function ProjectRail({
   projects,
   selectedProjectId,
   onSelect,
   onCreate,
+  onRename,
+  onDelete,
 }: ProjectRailProps) {
+  /** 当前展开的工程菜单 */
+  const [menu, setMenu] = useState<{ projectId: string; anchor: RailMenuAnchor } | null>(null)
+  const menuProject = menu ? projects.find((project) => project.id === menu.projectId) : undefined
+
   return (
     <nav className="project-rail" aria-label="工程列表">
       <h2 className="project-rail__title">工程</h2>
@@ -71,8 +81,30 @@ export function ProjectRail({
               }
               aria-current={project.id === selectedProjectId ? 'true' : undefined}
               onClick={() => onSelect(project.id)}
+              onContextMenu={(event) => {
+                event.preventDefault()
+                setMenu({
+                  projectId: project.id,
+                  anchor: { kind: 'point', x: event.clientX, y: event.clientY },
+                })
+              }}
             >
               {project.name}
+            </button>
+
+            <button
+              type="button"
+              className="project-rail__more"
+              aria-label={`${project.name} 的更多操作`}
+              aria-haspopup="menu"
+              onClick={(event) => {
+                setMenu({
+                  projectId: project.id,
+                  anchor: { kind: 'element', element: event.currentTarget },
+                })
+              }}
+            >
+              ⋯
             </button>
           </li>
         ))}
@@ -98,6 +130,29 @@ export function ProjectRail({
           ⚙
         </button>
       </div>
+
+      {menu && menuProject ? (
+        <RailMenu
+          anchor={menu.anchor}
+          placement="below"
+          label="工程操作"
+          onClose={() => setMenu(null)}
+        >
+          <ProjectMenu
+            projectName={menuProject.name}
+            onRename={() => {
+              const projectId = menu.projectId
+              setMenu(null)
+              onRename(projectId)
+            }}
+            onDelete={() => {
+              const projectId = menu.projectId
+              setMenu(null)
+              onDelete(projectId)
+            }}
+          />
+        </RailMenu>
+      ) : null}
     </nav>
   )
 }
