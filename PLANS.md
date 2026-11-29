@@ -163,19 +163,19 @@
 
 **产出**：`src/data/db.ts`、`src/data/repo.ts`
 
-- [ ] Dexie schema：projects / tracks / nodes / todos / issues 五张表
-- [ ] 索引设计：按 `projectId`、`trackId`、`nodeId` 查询
-- [ ] 仓储层：项目、路线、节点、代办、问题的增删改查
-- [ ] 一次操作内的多表写入放入单个事务
-- [ ] 领域层与仓储层解耦：领域层不感知 Dexie
+- [x] Dexie schema：projects / tracks / nodes / todos / issues 五张表
+- [x] 索引设计：按 `projectId`、`trackId`、`nodeId` 查询
+- [x] 仓储层：项目、路线、节点、代办、问题的增删改查
+- [x] 一次操作内的多表写入放入单个事务
+- [x] 领域层与仓储层解耦：领域层不感知 Dexie
 
 **测试清单**：
 
-- [ ] 各表的增删改查往返一致
-- [ ] 按外键查询返回正确集合
-- [ ] 级联删除在事务中完成
-- [ ] 重新打开数据库后数据仍在
-- [ ] 事务失败时数据不出现部分写入
+- [x] 各表的增删改查往返一致
+- [x] 按外键查询返回正确集合
+- [x] 级联删除在事务中完成
+- [x] 重新打开数据库后数据仍在
+- [x] 事务失败时数据不出现部分写入
 
 **验收**：使用 fake-indexeddb 的测试全绿。
 
