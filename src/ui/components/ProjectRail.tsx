@@ -5,6 +5,8 @@ export interface ProjectRailProps {
   selectedProjectId: string | null
   onSelect: (projectId: string) => void
   onCreate: () => void
+  onRename: (projectId: string) => void
+  onDelete: (projectId: string) => void
 }
 
 /**
@@ -17,7 +19,11 @@ export function ProjectRail({
   selectedProjectId,
   onSelect,
   onCreate,
+  onRename,
+  onDelete,
 }: ProjectRailProps) {
+  const selected = projects.find((p) => p.id === selectedProjectId)
+
   return (
     <nav className="project-rail" aria-label="工程列表">
       <h2 className="project-rail__title">工程</h2>
@@ -39,6 +45,26 @@ export function ProjectRail({
           </li>
         ))}
       </ul>
+
+      {selected ? (
+        <div className="project-rail__actions">
+          <button
+            type="button"
+            className="button button--small"
+            onClick={() => onRename(selected.id)}
+          >
+            重命名工程
+          </button>
+          <button
+            type="button"
+            className="button button--small"
+            onClick={() => onDelete(selected.id)}
+          >
+            删除工程
+          </button>
+        </div>
+      ) : null}
+
       <button type="button" className="project-rail__create" onClick={onCreate}>
         新建工程
       </button>

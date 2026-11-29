@@ -65,6 +65,13 @@
   color: var(--ink-muted);
 }
 
+.project-rail__actions {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .project-rail__create:hover {
   color: var(--ink-text);
   border-color: var(--ink-muted);
@@ -83,11 +90,20 @@
 
 .lanes__header {
   margin-bottom: 24px;
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
 }
 
 .lanes__project-name {
   font-size: 20px;
   color: var(--ink-text);
+}
+
+.lanes__header-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 8px;
 }
 
 /* ---------- 空状态 ---------- */
@@ -191,16 +207,111 @@
   border-bottom: 1px solid var(--rule-soft);
 }
 
+.track__head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
 .track__title {
   font-size: 16px;
   color: var(--ink-text);
-  display: inline-block;
-  margin-right: 12px;
 }
 
 .track__count {
-  display: inline-block;
   font-family: var(--font-data);
   font-size: 13px;
   color: var(--ink-faint);
+}
+
+.track__actions {
+  margin-left: auto;
+  display: flex;
+  gap: 8px;
+}
+
+.track__empty {
+  padding: 16px 0 8px;
+}
+
+.track__empty-title {
+  font-size: 14px;
+  color: var(--ink-text);
+  margin: 0 0 4px;
+}
+
+.track__empty-description {
+  font-size: 13px;
+  color: var(--ink-muted);
+  margin: 0 0 12px;
+}
+
+/* ---------- 按钮尺寸 ---------- */
+
+.button--small {
+  padding: 3px 10px;
+  font-size: 12px;
+}
+
+.button--danger {
+  background: var(--recheck);
+  border-color: var(--recheck);
+  color: var(--paper-panel);
+}
+
+.button--danger:hover:not(:disabled) {
+  background: #8f3a36;
+  border-color: #8f3a36;
+}
+
+/* ---------- 浮层与确认框 ---------- */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(60, 52, 34, 0.08);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 96px;
+  z-index: 10;
+}
+
+.overlay .name-form {
+  margin: 0;
+  background: var(--paper-panel);
+  border: 1px solid var(--rule);
+  padding: 16px;
+  box-shadow: 0 8px 24px rgba(60, 50, 30, 0.14);
+}
+
+.confirm {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 360px;
+  background: var(--paper-panel);
+  border: 1px solid var(--rule);
+  padding: 20px;
+  box-shadow: 0 8px 24px rgba(60, 50, 30, 0.14);
+  z-index: 20;
+}
+
+.confirm__title {
+  font-size: 16px;
+  color: var(--ink-text);
+  margin-bottom: 8px;
+}
+
+.confirm__message {
+  font-size: 13px;
+  color: var(--ink-muted);
+  margin: 0 0 16px;
+}
+
+.confirm__actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
 }

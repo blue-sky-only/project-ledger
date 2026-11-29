@@ -46,6 +46,16 @@ describe('LedgerStore', () => {
 
       expect(store.getState().selectedProjectId).toBe(store.getState().projects[0]?.id)
     })
+
+    it('新建工程后切换到新工程', () => {
+      const store = new LedgerStore(new InMemoryRepo())
+      store.createProject('工程一')
+
+      store.createProject('工程二')
+
+      const state = store.getState()
+      expect(state.selectedProjectId).toBe(state.projects[1]?.id)
+    })
   })
 
   describe('切换工程', () => {

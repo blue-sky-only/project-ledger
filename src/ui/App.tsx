@@ -7,6 +7,7 @@ import { EmptyState } from './components/EmptyState'
 import { NameForm } from './components/NameForm'
 import { ProjectRail } from './components/ProjectRail'
 import { TrackLanes } from './components/TrackLanes'
+import { ConfirmDialog } from './components/ConfirmDialog'
 
 export interface AppProps {
   /** 界面测试可注入自定义 store；运行时使用默认的本地数据 */
@@ -16,10 +17,21 @@ export interface AppProps {
 /** 正在录入名称的层级 */
 type FormLevel = 'project' | 'track' | 'node' | null
 
+/** 待重命名或待删除的对象 */
+type PendingAction =
+  | { kind: 'rename-project'; projectId: string }
+  | { kind: 'rename-track'; trackId: string }
+  | { kind: 'delete-project'; projectId: string }
+  | { kind: 'delete-track'; trackId: string }
+  | null
+
 export function App({ harness }: AppProps = {}) {
   const store = harness ?? defaultStore
   const state = useLedgerState(store)
   const [formLevel, setFormLevel] = useState<FormLevel>(null)
+  const [pending, setPending] = useState<PendingAction>(null)
+  /** 新建节点的目标路线 */
+  const [nodeTrackId, setNodeTrackId] = useState<string | null>(null)
 
   useEffect(() => {
     if (!state.loaded) {
@@ -29,7 +41,6 @@ export function App({ harness }: AppProps = {}) {
 
   const selectedProject = state.projects.find((p) => p.id === state.selectedProjectId)
   const projectTracks = state.tracks.filter((t) => t.projectId === state.selectedProjectId)
-  const hasNodes = state.nodes.some((n) => projectTracks.some((t) => t.id === n.trackId))
 
   function handleCreateProject(name: string) {
     const result = store.createProject(name)
@@ -51,14 +62,76 @@ export function App({ harness }: AppProps = {}) {
   }
 
   function handleCreateNode(name: string) {
-    const trackId = projectTracks[0]?.id
+    const trackId = nodeTrackId ?? projectTracks[0]?.id
     if (!trackId) return { ok: false, error: '请先创建路线' }
     const result = store.createNode(trackId, name)
     if (result.ok) {
       setFormLevel(null)
+      setNodeTrackId(null)
       void store.flush()
     }
     return result
+  }
+
+  function handleRenameProject(name: string) {
+    if (pending?.kind !== 'rename-project') return { ok: false, error: '没有待重命名的工程' }
+    const result = store.renameProject(pending.projectId, name)
+    if (result.ok) {
+      setPending(null)
+      void store.flush()
+    }
+    return result
+  }
+
+  function handleRenameTrack(name: string) {
+    if (pending?.kind !== 'rename-track') return { ok: false, error: '没有待重命名的路线' }
+    const result = store.renameTrack(pending.trackId, name)
+    if (result.ok) {
+      setPending(null)
+      void store.flush()
+    }
+    return result
+  }
+
+  function handleConfirmDelete() {
+    if (!pending) return
+
+    if (pending.kind === 'delete-project') {
+      store.deleteProject(pending.projectId)
+    } else if (pending.kind === 'delete-track') {
+      store.deleteTrack(pending.trackId)
+    }
+
+    setPending(null)
+    void store.flush()
+  }
+
+  /** 当前待确认删除的对象的说明文案 */
+  function deleteMessage(): { title: string; message: string } | null {
+    if (!pending) return null
+
+    if (pending.kind === 'delete-project') {
+      const project = state.projects.find((p) => p.id === pending.projectId)
+      if (!project) return null
+      const trackIds = state.tracks.filter((t) => t.projectId === project.id).map((t) => t.id)
+      const nodeCount = state.nodes.filter((n) => trackIds.includes(n.trackId)).length
+      return {
+        title: `删除「${project.name}」`,
+        message: `删除「${project.name}」将同时删除 ${trackIds.length} 条路线、${nodeCount} 个节点，此操作不可撤销。`,
+      }
+    }
+
+    if (pending.kind === 'delete-track') {
+      const track = state.tracks.find((t) => t.id === pending.trackId)
+      if (!track) return null
+      const nodeCount = state.nodes.filter((n) => n.trackId === track.id).length
+      return {
+        title: `删除「${track.name}」`,
+        message: `删除「${track.name}」将同时删除 ${nodeCount} 个节点，此操作不可撤销。`,
+      }
+    }
+
+    return null
   }
 
   function renderContent() {
@@ -83,7 +156,7 @@ export function App({ harness }: AppProps = {}) {
       )
     }
 
-    // 项目栏的「新建工程」在任何层级都可用，表单以浮层形式呈现。
+    // 项目栏的「新建工程」在任何层级都可用。
     if (formLevel === 'project') {
       return (
         <NameForm
@@ -91,6 +164,28 @@ export function App({ harness }: AppProps = {}) {
           submitLabel="创建工程"
           onSubmit={handleCreateProject}
           onCancel={() => setFormLevel(null)}
+        />
+      )
+    }
+
+    if (pending?.kind === 'rename-project') {
+      return (
+        <NameForm
+          label="工程名称"
+          submitLabel="保存"
+          onSubmit={handleRenameProject}
+          onCancel={() => setPending(null)}
+        />
+      )
+    }
+
+    if (pending?.kind === 'rename-track') {
+      return (
+        <NameForm
+          label="路线名称"
+          submitLabel="保存"
+          onSubmit={handleRenameTrack}
+          onCancel={() => setPending(null)}
         />
       )
     }
@@ -116,27 +211,7 @@ export function App({ harness }: AppProps = {}) {
       )
     }
 
-    if (!hasNodes) {
-      if (formLevel === 'node') {
-        return (
-          <NameForm
-            label="节点名称"
-            submitLabel="创建节点"
-            onSubmit={handleCreateNode}
-            onCancel={() => setFormLevel(null)}
-          />
-        )
-      }
-      return (
-        <EmptyState
-          title="这条路线还没有节点"
-          description="节点按先后顺序排列，代办和问题记在节点上。"
-          actionLabel="新建节点"
-          onAction={() => setFormLevel('node')}
-        />
-      )
-    }
-
+    // 节点空状态在路线行内呈现，此处直接渲染泳道区。
     return (
       <TrackLanes
         projectName={selectedProject?.name ?? ''}
@@ -145,10 +220,16 @@ export function App({ harness }: AppProps = {}) {
         todos={state.todos}
         issues={state.issues}
         onCreateTrack={() => setFormLevel('track')}
-        onCreateNode={() => setFormLevel('node')}
+        onCreateNode={(trackId) => {
+          setNodeTrackId(trackId)
+          setFormLevel('node')
+        }}
+        onRenameTrack={(trackId) => setPending({ kind: 'rename-track', trackId })}
+        onDeleteTrack={(trackId) => setPending({ kind: 'delete-track', trackId })}
       />
     )
   }
+  const confirm = deleteMessage()
 
   return (
     <div className="app">
@@ -158,11 +239,37 @@ export function App({ harness }: AppProps = {}) {
         onSelect={(projectId) => {
           store.selectProject(projectId)
           setFormLevel(null)
+          setPending(null)
         }}
         onCreate={() => setFormLevel('project')}
+        onRename={(projectId) => setPending({ kind: 'rename-project', projectId })}
+        onDelete={(projectId) => setPending({ kind: 'delete-project', projectId })}
       />
 
       <main className="lanes">{renderContent()}</main>
+
+      {formLevel === 'node' ? (
+        <div className="overlay">
+          <NameForm
+            label="节点名称"
+            submitLabel="创建节点"
+            onSubmit={handleCreateNode}
+            onCancel={() => {
+              setFormLevel(null)
+              setNodeTrackId(null)
+            }}
+          />
+        </div>
+      ) : null}
+
+      {confirm ? (
+        <ConfirmDialog
+          title={confirm.title}
+          message={confirm.message}
+          onConfirm={handleConfirmDelete}
+          onCancel={() => setPending(null)}
+        />
+      ) : null}
     </div>
   )
 }

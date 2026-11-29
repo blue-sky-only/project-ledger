@@ -141,7 +141,9 @@ export class LedgerStore {
 
     this.setState({
       projects: [...this.state.projects, project],
-      selectedProjectId: this.state.selectedProjectId ?? project.id,
+      // 新建工程后进入该工程，便于立即开始记录。
+      selectedProjectId: project.id,
+      selectedNodeId: null,
     })
 
     this.enqueue(() => this.repo.putProject(project))
