@@ -1,5 +1,5 @@
 import type { LedgerRepository } from '@/data/repository'
-import { completeNode } from '@/domain/completion'
+import { completeNode, confirmNode } from '@/domain/completion'
 import { detectImplicitRollback, type EditOperation } from '@/domain/implicitRollback'
 import { rollbackTo } from '@/domain/rollback'
 import { canDeleteNode, insertNode, moveNode } from '@/domain/structure'
@@ -524,6 +524,47 @@ export class LedgerStore {
     const updated = next.find((n) => n.id === nodeId)
     if (!updated || updated.status !== 'completed') {
       return { ok: false, error: '还有代办未完成或问题未解决' }
+    }
+
+    this.setState({ nodes: next })
+
+    for (const n of next.filter((n) => n.trackId === node.trackId)) {
+      this.enqueue(() => this.repo.putNode(n))
+    }
+    return { ok: true }
+  }
+
+  /**
+   * 确认完成。
+   *
+   * 用于「需重新确认」恢复链：跳过完成条件校验直接完成。
+   */
+  confirmNodeCompleted(nodeId: string): ActionResult {
+    const node = this.state.nodes.find((n) => n.id === nodeId)
+    if (!node) return { ok: false, error: '节点不存在' }
+    if (!node.awaitingConfirm) return { ok: false, error: '该节点不处于待确认状态' }
+
+    const next = confirmNode(this.state.nodes, nodeId)
+    this.setState({ nodes: next })
+
+    for (const n of next.filter((n) => n.trackId === node.trackId)) {
+      this.enqueue(() => this.repo.putNode(n))
+    }
+    return { ok: true }
+  }
+
+  /** 回退节点到上一步 */
+  rollbackNode(nodeId: string, reason: string): ActionResult {
+    const node = this.state.nodes.find((n) => n.id === nodeId)
+    if (!node) return { ok: false, error: '节点不存在' }
+
+    const trimmed = reason.trim()
+    if (!trimmed) return { ok: false, error: '回退原因不能为空' }
+
+    const next = rollbackTo(this.state.nodes, nodeId, trimmed)
+    const updated = next.find((n) => n.id === nodeId)
+    if (!updated || updated.status !== 'active') {
+      return { ok: false, error: '该节点不可回退' }
     }
 
     this.setState({ nodes: next })

@@ -17,6 +17,9 @@ export interface NodeDrawerProps {
   onResolveIssue: (issueId: string, resolution?: string) => void
   onReopenIssue: (issueId: string) => void
   onRemoveIssue: (issueId: string) => void
+  onComplete: () => { ok: boolean; error?: string }
+  onConfirmComplete: () => void
+  onRollback: (reason: string) => { ok: boolean; error?: string }
 }
 
 /**
@@ -39,15 +42,26 @@ export function NodeDrawer({
   onResolveIssue,
   onReopenIssue,
   onRemoveIssue,
+  onComplete,
+  onConfirmComplete,
+  onRollback,
 }: NodeDrawerProps) {
   const [title, setTitle] = useState(node.title)
   const [owner, setOwner] = useState(node.owner ?? '')
   const [dueDate, setDueDate] = useState(node.dueDate ?? '')
   const [addingTodo, setAddingTodo] = useState(false)
   const [addingIssue, setAddingIssue] = useState(false)
+  const [rollingBack, setRollingBack] = useState(false)
+  const [rollbackReasonText, setRollbackReasonText] = useState('')
   const [todoTitle, setTodoTitle] = useState('')
   const [issueTitle, setIssueTitle] = useState('')
   const [error, setError] = useState<string | null>(null)
+
+  // 完成条件：全部代办已勾选完成，且全部问题已解决。
+  const undoneTodos = todos.filter((t) => !t.done).length
+  const openIssues = issues.filter((i) => i.status === 'open').length
+  const canComplete = undoneTodos === 0 && openIssues === 0
+  const missingHint = `还有 ${undoneTodos} 项代办未完成，${openIssues} 个问题未解决`
 
   function handleAddTodo(event: React.FormEvent) {
     event.preventDefault()
@@ -71,6 +85,18 @@ export function NodeDrawer({
     setError(null)
     setIssueTitle('')
     setAddingIssue(false)
+  }
+
+  function handleRollback(event: React.FormEvent) {
+    event.preventDefault()
+    const result = onRollback(rollbackReasonText)
+    if (!result.ok) {
+      setError(result.error ?? '回退原因不能为空')
+      return
+    }
+    setError(null)
+    setRollingBack(false)
+    setRollbackReasonText('')
   }
 
   return (
@@ -287,6 +313,80 @@ export function NodeDrawer({
       </div>
 
       <footer className="drawer__foot">
+        {node.status === 'active' && !node.awaitingConfirm ? (
+          <button
+            type="button"
+            className="button button--primary drawer__primary"
+            disabled={!canComplete}
+            title={canComplete ? undefined : missingHint}
+            onClick={onComplete}
+          >
+            标记完成
+          </button>
+        ) : null}
+
+        {node.status === 'active' && node.awaitingConfirm ? (
+          <>
+            <p className="drawer__hint">该节点内容此前已确认，可直接完成。</p>
+            <button
+              type="button"
+              className="button button--primary drawer__primary"
+              onClick={onConfirmComplete}
+            >
+              确认完成
+            </button>
+          </>
+        ) : null}
+
+        {(node.status === 'completed' || node.status === 'recheck') && !rollingBack ? (
+          <button
+            type="button"
+            className="button drawer__secondary"
+            onClick={() => setRollingBack(true)}
+          >
+            回退此节点
+          </button>
+        ) : null}
+
+        {rollingBack ? (
+          <form className="drawer__form" onSubmit={handleRollback}>
+            <label className="drawer__label" htmlFor="drawer-rollback">
+              回退原因
+            </label>
+            <input
+              id="drawer-rollback"
+              className="drawer__input"
+              type="text"
+              placeholder="为什么退回这一步？"
+              value={rollbackReasonText}
+              onChange={(event) => {
+                setRollbackReasonText(event.target.value)
+                setError(null)
+              }}
+            />
+            {error ? <p className="drawer__error">{error}</p> : null}
+            <div className="drawer__form-actions">
+              <button
+                type="button"
+                className="button button--small"
+                onClick={() => {
+                  setRollingBack(false)
+                  setError(null)
+                }}
+              >
+                取消
+              </button>
+              <button
+                type="submit"
+                className="button button--small button--primary"
+                disabled={!rollbackReasonText.trim()}
+              >
+                确认回退
+              </button>
+            </div>
+          </form>
+        ) : null}
+
         <button type="button" className="drawer__delete" onClick={onDelete}>
           删除节点
         </button>

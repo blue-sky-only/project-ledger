@@ -378,6 +378,24 @@
 .drawer__foot {
   padding: 12px 16px;
   border-top: 1px solid var(--rule-faint);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.drawer__primary {
+  width: 100%;
+}
+
+.drawer__secondary {
+  width: 100%;
+  background: var(--paper-panel);
+}
+
+.drawer__hint {
+  font-size: 12px;
+  color: var(--ink-muted);
+  margin: 0;
 }
 
 .drawer__delete {

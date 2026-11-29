@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { db } from '@/data/db'
 import { LedgerRepo } from '@/data/repo'
 import { LedgerStore } from './store'
@@ -36,12 +36,39 @@ export function App({ harness }: AppProps = {}) {
   const [pending, setPending] = useState<PendingAction>(null)
   /** 新建节点的目标路线 */
   const [nodeTrackId, setNodeTrackId] = useState<string | null>(null)
+  /** 打开抽屉前的触发元素，抽屉关闭后焦点回到这里 */
+  const lastTriggerRef = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
     if (!state.loaded) {
       void store.load()
     }
   }, [store, state.loaded])
+
+  // Esc 关闭详情抽屉
+  useEffect(() => {
+    if (!state.selectedNodeId) return
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        store.selectNode(null)
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [store, state.selectedNodeId])
+
+  // 抽屉打开时把焦点移入，关闭时回到触发的节点块
+  useEffect(() => {
+    if (state.selectedNodeId) {
+      const drawer = document.querySelector<HTMLElement>('.drawer')
+      const firstField = drawer?.querySelector<HTMLElement>('.drawer__input')
+      ;(firstField ?? drawer)?.focus()
+    } else if (lastTriggerRef.current?.isConnected) {
+      lastTriggerRef.current.focus()
+    }
+  }, [state.selectedNodeId])
 
   const selectedProject = state.projects.find((p) => p.id === state.selectedProjectId)
   const selectedNode = state.nodes.find((n) => n.id === state.selectedNodeId)
@@ -255,7 +282,11 @@ export function App({ harness }: AppProps = {}) {
         }}
         onRenameTrack={(trackId) => setPending({ kind: 'rename-track', trackId })}
         onDeleteTrack={(trackId) => setPending({ kind: 'delete-track', trackId })}
-        onSelectNode={(nodeId) => store.selectNode(nodeId)}
+        onSelectNode={(nodeId) => {
+          // 记住触发元素，抽屉关闭后焦点回到这里。
+          lastTriggerRef.current = document.activeElement as HTMLElement | null
+          store.selectNode(nodeId)
+        }}
         onMoveRequest={(nodeId) => setPending({ kind: 'move-node', nodeId })}
       />
     )
@@ -320,6 +351,20 @@ export function App({ harness }: AppProps = {}) {
           onRemoveIssue={(issueId) => {
             store.removeIssue(issueId)
             void store.flush()
+          }}
+          onComplete={() => {
+            const result = store.markNodeCompleted(selectedNode.id)
+            void store.flush()
+            return result
+          }}
+          onConfirmComplete={() => {
+            store.confirmNodeCompleted(selectedNode.id)
+            void store.flush()
+          }}
+          onRollback={(reason) => {
+            const result = store.rollbackNode(selectedNode.id, reason)
+            void store.flush()
+            return result
           }}
         />
       ) : null}
