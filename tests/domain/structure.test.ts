@@ -35,7 +35,30 @@ describe('insertNode', () => {
 
     const result = insertNode(nodes, 'track-1', makeNode({ id: 'x', order: 99 }))
 
-    expect(result.map((n) => n.id)).toEqual(['a', 'b', 'x', 'c'])
+    expect(result.map((n) => n.id)).toEqual(['a', 'b', 'c', 'x'])
+  })
+
+  it('新节点不得插入到已完成的前缀之内', () => {
+    const nodes = [
+      makeNode({ id: 'a', order: 0, status: 'completed' }),
+      makeNode({ id: 'b', order: 1, status: 'active' }),
+    ]
+
+    const result = insertNode(nodes, 'track-1', makeNode({ id: 'x', order: 99 }))
+
+    const completedIndex = result.findIndex((n) => n.id === 'a')
+    const newIndex = result.findIndex((n) => n.id === 'x')
+    expect(newIndex).toBeGreaterThan(completedIndex)
+  })
+
+  it('连续新建时节点顺序与创建顺序一致', () => {
+    let nodes: Node[] = []
+
+    nodes = insertNode(nodes, 'track-1', makeNode({ id: '甲', order: 99 }))
+    nodes = insertNode(nodes, 'track-1', makeNode({ id: '乙', order: 99 }))
+    nodes = insertNode(nodes, 'track-1', makeNode({ id: '丙', order: 99 }))
+
+    expect(nodes.map((n) => n.id)).toEqual(['甲', '乙', '丙'])
   })
 
   it('新节点插入后 order 为稠密整数', () => {

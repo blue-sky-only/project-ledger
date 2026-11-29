@@ -1,5 +1,5 @@
 import type { LedgerRepository } from '@/data/repository'
-import { insertNode } from '@/domain/structure'
+import { canDeleteNode, insertNode, moveNode } from '@/domain/structure'
 import type { Issue, Node, Project, Todo, Track } from '@/domain/types'
 
 /** 应用状态 */
@@ -266,6 +266,77 @@ export class LedgerStore {
     this.setState({ nodes: inserted })
 
     this.enqueue(() => this.repo.putNode(node))
+    return { ok: true }
+  }
+
+  /** 编辑节点字段。标题为空时拒绝。 */
+  updateNode(nodeId: string, patch: Partial<Pick<Node, 'title' | 'description' | 'owner' | 'dueDate'>>): ActionResult {
+    const node = this.state.nodes.find((n) => n.id === nodeId)
+    if (!node) return { ok: false, error: '节点不存在' }
+
+    if (patch.title !== undefined && !patch.title.trim()) {
+      return { ok: false, error: '标题不能为空' }
+    }
+
+    const updated: Node = {
+      ...node,
+      ...patch,
+      title: patch.title !== undefined ? patch.title.trim() : node.title,
+    }
+
+    this.setState({
+      nodes: this.state.nodes.map((n) => (n.id === nodeId ? updated : n)),
+    })
+
+    this.enqueue(() => this.repo.putNode(updated))
+    return { ok: true }
+  }
+
+  /** 删除节点并级联删除其代办与问题 */
+  deleteNode(nodeId: string): ActionResult {
+    const node = this.state.nodes.find((n) => n.id === nodeId)
+    if (!node) return { ok: false, error: '节点不存在' }
+    if (!canDeleteNode(node)) return { ok: false, error: '已完成节点需先回退才能删除' }
+
+    this.setState({
+      nodes: this.state.nodes.filter((n) => n.id !== nodeId),
+      todos: this.state.todos.filter((t) => t.nodeId !== nodeId),
+      issues: this.state.issues.filter((i) => i.nodeId !== nodeId),
+      selectedNodeId: this.state.selectedNodeId === nodeId ? null : this.state.selectedNodeId,
+    })
+
+    this.enqueue(() => this.repo.deleteNodeCascade(nodeId))
+    return { ok: true }
+  }
+
+  /** 拖拽调整节点顺序 */
+  moveNode(nodeId: string, position: 'before' | 'after', targetId: string): ActionResult {
+    const source = this.state.nodes.find((n) => n.id === nodeId)
+    if (!source) return { ok: false, error: '节点不存在' }
+    if (source.status !== 'pending') {
+      return { ok: false, error: '已推进过的节点位置锁定' }
+    }
+
+    const moved = moveNode(this.state.nodes, nodeId, position, targetId)
+
+    // 与移动前比较同路线的节点顺序，判断是否真的发生了移动。
+    const before = this.state.nodes
+      .filter((n) => n.trackId === source.trackId)
+      .map((n) => n.id)
+    const after = moved
+      .filter((n) => n.trackId === source.trackId)
+      .map((n) => n.id)
+
+    if (before.join(',') === after.join(',')) {
+      return { ok: false, error: '该位置不可移动' }
+    }
+
+    this.setState({ nodes: moved })
+
+    const updated = moved.filter((n) => n.trackId === source.trackId)
+    for (const node of updated) {
+      this.enqueue(() => this.repo.putNode(node))
+    }
     return { ok: true }
   }
 }

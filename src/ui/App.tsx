@@ -8,6 +8,8 @@ import { NameForm } from './components/NameForm'
 import { ProjectRail } from './components/ProjectRail'
 import { TrackLanes } from './components/TrackLanes'
 import { ConfirmDialog } from './components/ConfirmDialog'
+import { NodeDrawer } from './components/NodeDrawer'
+import { MoveNodeDialog } from './components/MoveNodeDialog'
 
 export interface AppProps {
   /** 界面测试可注入自定义 store；运行时使用默认的本地数据 */
@@ -23,6 +25,8 @@ type PendingAction =
   | { kind: 'rename-track'; trackId: string }
   | { kind: 'delete-project'; projectId: string }
   | { kind: 'delete-track'; trackId: string }
+  | { kind: 'delete-node'; nodeId: string }
+  | { kind: 'move-node'; nodeId: string }
   | null
 
 export function App({ harness }: AppProps = {}) {
@@ -40,6 +44,9 @@ export function App({ harness }: AppProps = {}) {
   }, [store, state.loaded])
 
   const selectedProject = state.projects.find((p) => p.id === state.selectedProjectId)
+  const selectedNode = state.nodes.find((n) => n.id === state.selectedNodeId)
+  const movingNode =
+    pending?.kind === 'move-node' ? state.nodes.find((n) => n.id === pending.nodeId) : undefined
   const projectTracks = state.tracks.filter((t) => t.projectId === state.selectedProjectId)
 
   function handleCreateProject(name: string) {
@@ -100,8 +107,17 @@ export function App({ harness }: AppProps = {}) {
       store.deleteProject(pending.projectId)
     } else if (pending.kind === 'delete-track') {
       store.deleteTrack(pending.trackId)
+    } else if (pending.kind === 'delete-node') {
+      store.deleteNode(pending.nodeId)
     }
 
+    setPending(null)
+    void store.flush()
+  }
+
+  function handleMoveNode(position: 'before' | 'after', targetId: string) {
+    if (pending?.kind !== 'move-node') return
+    store.moveNode(pending.nodeId, position, targetId)
     setPending(null)
     void store.flush()
   }
@@ -128,6 +144,17 @@ export function App({ harness }: AppProps = {}) {
       return {
         title: `删除「${track.name}」`,
         message: `删除「${track.name}」将同时删除 ${nodeCount} 个节点，此操作不可撤销。`,
+      }
+    }
+
+    if (pending.kind === 'delete-node') {
+      const node = state.nodes.find((n) => n.id === pending.nodeId)
+      if (!node) return null
+      const todoCount = state.todos.filter((t) => t.nodeId === node.id).length
+      const issueCount = state.issues.filter((i) => i.nodeId === node.id).length
+      return {
+        title: `删除节点「${node.title}」`,
+        message: `删除节点「${node.title}」将同时删除 ${todoCount} 项代办、${issueCount} 个问题，此操作不可撤销。`,
       }
     }
 
@@ -219,6 +246,7 @@ export function App({ harness }: AppProps = {}) {
         nodes={state.nodes}
         todos={state.todos}
         issues={state.issues}
+        selectedNodeId={state.selectedNodeId}
         onCreateTrack={() => setFormLevel('track')}
         onCreateNode={(trackId) => {
           setNodeTrackId(trackId)
@@ -226,6 +254,8 @@ export function App({ harness }: AppProps = {}) {
         }}
         onRenameTrack={(trackId) => setPending({ kind: 'rename-track', trackId })}
         onDeleteTrack={(trackId) => setPending({ kind: 'delete-track', trackId })}
+        onSelectNode={(nodeId) => store.selectNode(nodeId)}
+        onMoveRequest={(nodeId) => setPending({ kind: 'move-node', nodeId })}
       />
     )
   }
@@ -247,6 +277,29 @@ export function App({ harness }: AppProps = {}) {
       />
 
       <main className="lanes">{renderContent()}</main>
+
+      {selectedNode ? (
+        <NodeDrawer
+          node={selectedNode}
+          todos={state.todos.filter((t) => t.nodeId === selectedNode.id)}
+          issues={state.issues.filter((i) => i.nodeId === selectedNode.id)}
+          onClose={() => store.selectNode(null)}
+          onUpdate={(patch) => {
+            store.updateNode(selectedNode.id, patch)
+            void store.flush()
+          }}
+          onDelete={() => setPending({ kind: 'delete-node', nodeId: selectedNode.id })}
+        />
+      ) : null}
+
+      {movingNode ? (
+        <MoveNodeDialog
+          node={movingNode}
+          siblings={state.nodes.filter((n) => n.trackId === movingNode.trackId)}
+          onMove={handleMoveNode}
+          onCancel={() => setPending(null)}
+        />
+      ) : null}
 
       {formLevel === 'node' ? (
         <div className="overlay">

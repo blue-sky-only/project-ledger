@@ -1,4 +1,5 @@
 import type { Issue, Node, Todo, Track } from '@/domain/types'
+import { NodeChain } from './NodeChain'
 
 export interface TrackLanesProps {
   projectName: string
@@ -6,26 +7,33 @@ export interface TrackLanesProps {
   nodes: readonly Node[]
   todos: readonly Todo[]
   issues: readonly Issue[]
+  selectedNodeId: string | null
   onCreateTrack: () => void
   onCreateNode: (trackId: string) => void
   onRenameTrack: (trackId: string) => void
   onDeleteTrack: (trackId: string) => void
+  onSelectNode: (nodeId: string) => void
+  onMoveRequest: (nodeId: string) => void
 }
 
 /**
  * 路线泳道区。
  *
- * 当前节点渲染路线骨架与路线管理入口，
- * 完整的节点链与进度条在后续节点完善。
+ * 每条路线一行：标题、节点数、节点链。
  */
 export function TrackLanes({
   projectName,
   tracks,
   nodes,
+  todos,
+  issues,
+  selectedNodeId,
   onCreateTrack,
   onCreateNode,
   onRenameTrack,
   onDeleteTrack,
+  onSelectNode,
+  onMoveRequest,
 }: TrackLanesProps) {
   return (
     <div className="lanes__inner">
@@ -48,6 +56,13 @@ export function TrackLanes({
                 <button
                   type="button"
                   className="button button--small"
+                  onClick={() => onCreateNode(track.id)}
+                >
+                  新建节点
+                </button>
+                <button
+                  type="button"
+                  className="button button--small"
                   onClick={() => onRenameTrack(track.id)}
                 >
                   重命名路线
@@ -67,15 +82,17 @@ export function TrackLanes({
                 <p className="track__empty-description">
                   节点按先后顺序排列，代办和问题记在节点上。
                 </p>
-                <button
-                  type="button"
-                  className="button"
-                  onClick={() => onCreateNode(track.id)}
-                >
-                  新建节点
-                </button>
               </div>
-            ) : null}
+            ) : (
+              <NodeChain
+                nodes={trackNodes}
+                todos={todos}
+                issues={issues}
+                selectedNodeId={selectedNodeId}
+                onSelect={onSelectNode}
+                onMoveRequest={onMoveRequest}
+              />
+            )}
           </section>
         )
       })}

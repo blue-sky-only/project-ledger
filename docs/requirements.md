@@ -239,7 +239,8 @@ recomputeStatuses(trackId, nodes) => Map<NodeId, { status, awaitingConfirm }>
 
 ### 5.1 新增节点
 
-- 只能插入在当前推进点之后。
+- 新节点只能出现在当前推进点之后，即不得插入到已完成的前缀之内。
+- 落在待办队列的末尾，使节点顺序与创建顺序一致；连续新建时后建的节点不得排到先建的前面。
 - 插入后重排 `order` 为稠密整数 `0..n-1`。
 - 新节点初始状态为 `pending`、`awaitingConfirm = false`。
 

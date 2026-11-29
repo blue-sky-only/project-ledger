@@ -30,15 +30,15 @@ function orderedOfTrack(nodes: readonly Node[], trackId: string): Node[] {
 /**
  * 在指定路线中新增节点，插入位置为当前推进点之后。
  *
- * 规则（对应 docs/requirements.md 5.1）：新节点只能插在推进点之后，
+ * 规则（对应 docs/requirements.md 5.1）：新节点只能出现在当前推进点之后，
  * 保证「已完成节点构成路线前缀」这条不变式。
+ *
+ * 落在待办队列末尾而非紧邻推进点：这样节点顺序与创建顺序一致，
+ * 避免连续新建时后建的节点排到先建的前面。
  */
 export function insertNode(nodes: readonly Node[], trackId: string, node: Node): Node[] {
   const trackNodes = orderedOfTrack(nodes, trackId)
-  const derived = recomputeStatuses(trackId, nodes)
-
-  const activeIndex = trackNodes.findIndex((n) => derived.get(n.id)?.status === 'active')
-  const insertIndex = activeIndex >= 0 ? activeIndex + 1 : trackNodes.length
+  const insertIndex = trackNodes.length
 
   const inserted: Node = {
     ...node,
@@ -48,18 +48,13 @@ export function insertNode(nodes: readonly Node[], trackId: string, node: Node):
     order: insertIndex,
   }
 
-  const reordered = [
-    ...trackNodes.slice(0, insertIndex),
-    inserted,
-    ...trackNodes.slice(insertIndex),
-  ]
+  const reordered = [...trackNodes, inserted]
 
   const others = nodes.filter((n) => n.trackId !== trackId)
   const merged = [...others, ...assignOrders(reordered)]
 
   return applyStatuses(merged, trackId)
 }
-
 /** 拖拽落点相对目标节点的位置 */
 export type DropPosition = 'before' | 'after'
 

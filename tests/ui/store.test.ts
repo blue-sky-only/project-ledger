@@ -147,6 +147,126 @@ describe('LedgerStore', () => {
     })
   })
 
+  describe('节点操作', () => {
+    /** 建好一个工程、一条路线、三个节点 */
+    function setupTrack() {
+      const store = new LedgerStore(new InMemoryRepo())
+      store.createProject('滨江厂房改造')
+      const projectId = store.getState().selectedProjectId ?? ''
+      store.createTrack(projectId, '土建路线')
+      const trackId = store.getState().tracks[0]?.id ?? ''
+      store.createNode(trackId, '基础验收')
+      store.createNode(trackId, '主体封顶')
+      store.createNode(trackId, '设备进场')
+      return { store, trackId }
+    }
+
+    it('更新节点标题', () => {
+      const { store } = setupTrack()
+      const nodeId = store.getState().nodes[0]?.id ?? ''
+
+      const result = store.updateNode(nodeId, { title: '基础复验' })
+
+      expect(result.ok).toBe(true)
+      expect(store.getState().nodes[0]?.title).toBe('基础复验')
+    })
+
+    it('标题为空时拒绝更新', () => {
+      const { store } = setupTrack()
+      const nodeId = store.getState().nodes[0]?.id ?? ''
+
+      const result = store.updateNode(nodeId, { title: '  ' })
+
+      expect(result.ok).toBe(false)
+      expect(store.getState().nodes[0]?.title).toBe('基础验收')
+    })
+
+    it('更新负责人与截止日期', () => {
+      const { store } = setupTrack()
+      const nodeId = store.getState().nodes[0]?.id ?? ''
+
+      store.updateNode(nodeId, { owner: '王工', dueDate: '2026-11-30' })
+
+      expect(store.getState().nodes[0]?.owner).toBe('王工')
+      expect(store.getState().nodes[0]?.dueDate).toBe('2026-11-30')
+    })
+
+    it('删除节点后节点从状态中移除', () => {
+      const { store } = setupTrack()
+      const nodeId = store.getState().nodes[0]?.id ?? ''
+
+      store.deleteNode(nodeId)
+
+      expect(store.getState().nodes).toHaveLength(2)
+    })
+
+    it('移动节点改变顺序', () => {
+      const { store } = setupTrack()
+      const nodes = store.getState().nodes
+      const source = nodes[2]?.id ?? ''
+      const target = nodes[1]?.id ?? ''
+
+      store.moveNode(source, 'before', target)
+
+      const titles = store
+        .getState()
+        .nodes.filter((n) => n.trackId === nodes[0]?.trackId)
+        .sort((a, b) => a.order - b.order)
+        .map((n) => n.title)
+
+      expect(titles).toEqual(['基础验收', '设备进场', '主体封顶'])
+    })
+
+    it('移动节点后 order 为稠密整数', () => {
+      const { store } = setupTrack()
+      const nodes = store.getState().nodes
+
+      store.moveNode(nodes[2]?.id ?? '', 'before', nodes[1]?.id ?? '')
+
+      const orders = store
+        .getState()
+        .nodes.filter((n) => n.trackId === nodes[0]?.trackId)
+        .sort((a, b) => a.order - b.order)
+        .map((n) => n.order)
+
+      expect(orders).toEqual([0, 1, 2])
+    })
+
+    it('移动后顺序被持久化', async () => {
+      const repo = new InMemoryRepo()
+      const store = new LedgerStore(repo)
+      store.createProject('滨江厂房改造')
+      const projectId = store.getState().selectedProjectId ?? ''
+      store.createTrack(projectId, '土建路线')
+      const trackId = store.getState().tracks[0]?.id ?? ''
+      store.createNode(trackId, '基础验收')
+      store.createNode(trackId, '主体封顶')
+      store.createNode(trackId, '设备进场')
+
+      const nodes = store.getState().nodes
+      store.moveNode(nodes[2]?.id ?? '', 'before', nodes[1]?.id ?? '')
+      await store.flush()
+
+      const persisted = await repo.listNodes(trackId)
+      const titles = persisted.sort((a, b) => a.order - b.order).map((n) => n.title)
+      expect(titles).toEqual(['基础验收', '设备进场', '主体封顶'])
+    })
+
+    it('已推进过的节点不可移动', () => {
+      const { store } = setupTrack()
+      const nodes = store.getState().nodes
+
+      const result = store.moveNode(nodes[0]?.id ?? '', 'before', nodes[2]?.id ?? '')
+
+      expect(result.ok).toBe(false)
+      expect(store.getState().nodes.map((n) => n.title)).toEqual([
+        '基础验收',
+        '主体封顶',
+        '设备进场',
+      ])
+    })
+  })
+
   describe('订阅', () => {    it('状态变化时通知订阅者', () => {
       const store = new LedgerStore(new InMemoryRepo())
       let notified = 0
