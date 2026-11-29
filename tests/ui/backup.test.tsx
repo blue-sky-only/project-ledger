@@ -89,10 +89,14 @@ async function setupWithExistingProject(user: ReturnType<typeof userEvent.setup>
 }
 
 describe('备份导出与导入', () => {
-  it('项目栏提供导出与导入入口', () => {
+  it('齿轮面板提供导出与导入入口', async () => {
+    const user = userEvent.setup()
     render(<App harness={createTestHarness()} />)
 
-    expect(screen.getByRole('button', { name: '导出备份' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '数据与目录设置' }))
+
+    expect(screen.getByRole('menuitem', { name: '导出备份' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: '导入备份' })).toBeInTheDocument()
     expect(screen.getByLabelText('选择备份文件')).toBeInTheDocument()
   })
 

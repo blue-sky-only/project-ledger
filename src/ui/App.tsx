@@ -12,6 +12,7 @@ import { useLedgerState } from './useLedgerState'
 import { EmptyState } from './components/EmptyState'
 import { NameForm } from './components/NameForm'
 import { ProjectRail } from './components/ProjectRail'
+import { Toast } from './components/Toast'
 import { TrackLanes } from './components/TrackLanes'
 import { ConfirmDialog } from './components/ConfirmDialog'
 import { NodeDrawer } from './components/NodeDrawer'
@@ -47,8 +48,8 @@ export function App({ harness, directory = nativeDirectoryPort }: AppProps = {})
   const [nodeTrackId, setNodeTrackId] = useState<string | null>(null)
   /** 待确认导入的备份内容 */
   const [importBundles, setImportBundles] = useState<ProjectBundle[] | null>(null)
-  /** 备份操作的结果或错误提示 */
-  const [dataMessage, setDataMessage] = useState<string | null>(null)
+  /** 操作提示：正文与语气 */
+  const [message, setMessage] = useState<{ text: string; tone: 'info' | 'error' } | null>(null)
   /** 当前绑定的项目根目录 */
   const [rootDirectory, setRootDirectory] = useState<DirectoryHandleLike | null>(null)
   /** 项目根目录的授权状态 */
@@ -65,6 +66,19 @@ export function App({ harness, directory = nativeDirectoryPort }: AppProps = {})
   const folderInputRef = useRef<HTMLInputElement | null>(null)
 
   const directorySupported = directory.supported()
+
+  /** 记录普通操作提示 */
+  const setDataMessage = useCallback((text: string | null) => {
+    setMessage(text === null ? null : { text, tone: 'info' })
+  }, [])
+
+  /** 记录错误提示，停留更久并带关闭按钮 */
+  const setDataError = useCallback((text: string) => {
+    setMessage({ text, tone: 'error' })
+  }, [])
+
+  /** 关闭提示 */
+  const dismissMessage = useCallback(() => setMessage(null), [])
 
   useEffect(() => {
     if (!state.loaded) {
@@ -105,7 +119,7 @@ export function App({ harness, directory = nativeDirectoryPort }: AppProps = {})
 
       setDirectoryPermission(status)
       if (status !== 'granted') {
-        setDataMessage('项目目录需要重新授权后才能自动写入')
+        setDataError('项目目录需要重新授权后才能自动写入')
       }
     })()
 
@@ -117,9 +131,9 @@ export function App({ harness, directory = nativeDirectoryPort }: AppProps = {})
   const handleDirectoryStatus = useCallback((status: DirectorySyncStatus) => {
     if (status.kind === 'permission') {
       setDirectoryPermission('prompt')
-      setDataMessage('项目目录需要重新授权后才能自动写入')
+      setDataError('项目目录需要重新授权后才能自动写入')
     } else if (status.kind === 'error') {
-      setDataMessage(status.message ?? '写入项目目录失败')
+      setDataError(status.message ?? '写入项目目录失败')
     }
   }, [])
 
@@ -160,16 +174,18 @@ export function App({ harness, directory = nativeDirectoryPort }: AppProps = {})
     const result = await directory.scan(handle)
     if (result.bundles.length === 0) {
       if (result.errors.length > 0) {
-        setDataMessage(`导入失败：${result.errors[0]}`)
+        setDataError(`导入失败：${result.errors[0]}`)
       }
       return false
     }
 
     setImportRoot(handle)
     setImportBundles(result.bundles)
-    setDataMessage(
-      result.errors.length > 0 ? `有 ${result.errors.length} 个工程目录无法读取，已跳过` : null,
-    )
+    if (result.errors.length > 0) {
+      setDataError(`有 ${result.errors.length} 个工程目录无法读取，已跳过`)
+    } else {
+      setDataMessage(null)
+    }
     return true
   }
 
@@ -200,7 +216,7 @@ export function App({ harness, directory = nativeDirectoryPort }: AppProps = {})
       setDirectoryEpoch((value) => value + 1)
       setDataMessage('项目目录已授权')
     } else {
-      setDataMessage('未获得项目目录写入权限')
+      setDataError('未获得项目目录写入权限')
     }
   }
 
@@ -214,21 +230,23 @@ export function App({ harness, directory = nativeDirectoryPort }: AppProps = {})
       status = await directory.requestPermission(handle)
     }
     if (status !== 'granted') {
-      setDataMessage('未获得项目目录读取权限')
+      setDataError('未获得项目目录读取权限')
       return
     }
 
     const result = await directory.scan(handle)
     if (result.bundles.length === 0) {
-      setDataMessage(result.errors[0] ? `导入失败：${result.errors[0]}` : '目录中没有找到工程数据')
+      setDataError(result.errors[0] ? `导入失败：${result.errors[0]}` : '目录中没有找到工程数据')
       return
     }
 
     setImportRoot(handle)
     setImportBundles(result.bundles)
-    setDataMessage(
-      result.errors.length > 0 ? `有 ${result.errors.length} 个工程目录无法读取，已跳过` : null,
-    )
+    if (result.errors.length > 0) {
+      setDataError(`有 ${result.errors.length} 个工程目录无法读取，已跳过`)
+    } else {
+      setDataMessage(null)
+    }
   }
 
   /** 导出全量备份为 JSON 文件 */
@@ -244,7 +262,7 @@ export function App({ harness, directory = nativeDirectoryPort }: AppProps = {})
       setTimeout(() => URL.revokeObjectURL(url), 0)
       setDataMessage('已导出备份')
     } catch {
-      setDataMessage('导出失败，请检查浏览器是否允许下载文件')
+      setDataError('导出失败，请检查浏览器是否允许下载文件')
     }
   }
 
@@ -252,7 +270,7 @@ export function App({ harness, directory = nativeDirectoryPort }: AppProps = {})
   async function handleImportFolder(files: readonly File[]) {
     const result = await parseProjectFolder(files)
     if (result.bundles.length === 0) {
-      setDataMessage(
+      setDataError(
         result.errors[0] ? `导入失败：${result.errors[0]}` : '文件夹中没有找到工程数据',
       )
       return
@@ -260,9 +278,11 @@ export function App({ harness, directory = nativeDirectoryPort }: AppProps = {})
 
     setImportRoot(null)
     setImportBundles(result.bundles)
-    setDataMessage(
-      result.errors.length > 0 ? `有 ${result.errors.length} 个工程文件无法读取，已跳过` : null,
-    )
+    if (result.errors.length > 0) {
+      setDataError(`有 ${result.errors.length} 个工程文件无法读取，已跳过`)
+    } else {
+      setDataMessage(null)
+    }
   }
 
   /** 读取备份或单个工程文件并进入确认流程 */
@@ -272,7 +292,7 @@ export function App({ harness, directory = nativeDirectoryPort }: AppProps = {})
       setDataMessage(null)
       setImportBundles(bundles)
     } catch (error) {
-      setDataMessage(error instanceof Error ? error.message : '导入失败，请检查备份文件')
+      setDataError(error instanceof Error ? error.message : '导入失败，请检查备份文件')
     }
   }
 
@@ -294,7 +314,7 @@ export function App({ harness, directory = nativeDirectoryPort }: AppProps = {})
         setDataMessage('已导入备份')
       }
     } catch {
-      setDataMessage('导入失败，数据未写入浏览器存储')
+      setDataError('导入失败，数据未写入浏览器存储')
     }
   }
 
@@ -577,7 +597,6 @@ export function App({ harness, directory = nativeDirectoryPort }: AppProps = {})
         onExportBackup={handleExportBackup}
         onRequestImportBackup={() => backupInputRef.current?.click()}
         onRequestFolderImport={() => folderInputRef.current?.click()}
-        dataMessage={dataMessage}
         directorySupported={directorySupported}
         directoryName={rootDirectory?.name ?? null}
         directoryPermission={directoryPermission}
@@ -593,6 +612,12 @@ export function App({ harness, directory = nativeDirectoryPort }: AppProps = {})
       />
 
       <main className="lanes">{renderContent()}</main>
+
+      <Toast
+        message={message?.text ?? null}
+        tone={message?.tone ?? 'info'}
+        onDismiss={dismissMessage}
+      />
 
       {selectedNode ? (
         <NodeDrawer

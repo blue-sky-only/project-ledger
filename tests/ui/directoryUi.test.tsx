@@ -62,13 +62,28 @@ function makePort(overrides: Partial<DirectoryPort> = {}): DirectoryPort {
   }
 }
 
+/** 打开齿轮数据与目录面板 */
+async function openGearPanel(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: '数据与目录设置' }))
+}
+
+/** 确保齿轮面板处于展开状态 */
+async function ensureGearPanel(user: ReturnType<typeof userEvent.setup>) {
+  if (!screen.queryByRole('menu', { name: '数据与目录' })) {
+    await openGearPanel(user)
+  }
+}
+
 describe('项目目录界面', () => {
-  it('浏览器不支持目录时提供文件夹导入入口', () => {
+  it('浏览器不支持目录时提供文件夹导入入口', async () => {
+    const user = userEvent.setup()
     render(<App harness={createTestHarness()} directory={makePort({ supported: () => false })} />)
 
-    expect(screen.queryByRole('button', { name: '选择项目目录' })).not.toBeInTheDocument()
+    await openGearPanel(user)
+
+    expect(screen.queryByRole('menuitem', { name: '选择项目目录' })).not.toBeInTheDocument()
     expect(screen.getByText('当前浏览器不支持目录自动同步')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '从项目文件夹导入' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: '从项目文件夹导入' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '导入项目文件夹' })).toBeInTheDocument()
   })
 
@@ -83,9 +98,11 @@ describe('项目目录界面', () => {
     const user = userEvent.setup()
     render(<App harness={createTestHarness()} directory={makePort()} />)
 
+    await openGearPanel(user)
+
     expect(screen.getByText('项目目录：未设置')).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: '选择项目目录' }))
+    await user.click(screen.getByRole('menuitem', { name: '选择项目目录' }))
 
     await waitFor(() => {
       expect(screen.getByText('项目目录：项目根目录')).toBeInTheDocument()
@@ -116,7 +133,8 @@ describe('项目目录界面', () => {
     })
     render(<App harness={harness} directory={port} />)
 
-    await user.click(screen.getByRole('button', { name: '从项目目录导入' }))
+    await openGearPanel(user)
+    await user.click(screen.getByRole('menuitem', { name: '从项目目录导入' }))
 
     expect(await screen.findByRole('dialog', { name: '导入备份' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '确认导入' }))
@@ -124,6 +142,7 @@ describe('项目目录界面', () => {
     await waitFor(() => {
       expect(harness.getState().projects.map((p) => p.name)).toEqual(['导入工程'])
     })
+    await ensureGearPanel(user)
     expect(screen.getByText('项目目录：项目根目录')).toBeInTheDocument()
   })
 
@@ -137,7 +156,8 @@ describe('项目目录界面', () => {
     })
     render(<App harness={harness} directory={port} />)
 
-    await user.click(screen.getByRole('button', { name: '选择项目目录' }))
+    await openGearPanel(user)
+    await user.click(screen.getByRole('menuitem', { name: '选择项目目录' }))
 
     expect(await screen.findByRole('dialog', { name: '导入备份' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '确认导入' }))
@@ -145,6 +165,7 @@ describe('项目目录界面', () => {
     await waitFor(() => {
       expect(harness.getState().projects.map((p) => p.name)).toEqual(['导入工程'])
     })
+    await ensureGearPanel(user)
     expect(screen.getByText('项目目录：项目根目录')).toBeInTheDocument()
   })
 
@@ -159,7 +180,8 @@ describe('项目目录界面', () => {
     render(<App harness={harness} directory={port} />)
 
     await screen.findByRole('button', { name: '本机工程' })
-    await user.click(screen.getByRole('button', { name: '选择项目目录' }))
+    await openGearPanel(user)
+    await user.click(screen.getByRole('menuitem', { name: '选择项目目录' }))
 
     await waitFor(() => {
       expect(screen.getByText('项目目录：项目根目录')).toBeInTheDocument()
@@ -178,7 +200,8 @@ describe('项目目录界面', () => {
       />,
     )
 
-    await user.click(screen.getByRole('button', { name: '选择项目目录' }))
+    await openGearPanel(user)
+    await user.click(screen.getByRole('menuitem', { name: '选择项目目录' }))
     await waitFor(() => expect(screen.getByText('项目目录：项目根目录')).toBeInTheDocument())
 
     await user.click(screen.getByRole('button', { name: '新建第一个工程' }))
@@ -220,7 +243,8 @@ describe('项目目录界面', () => {
     const user = userEvent.setup()
     render(<App harness={createTestHarness()} directory={makePort()} />)
 
-    await user.click(screen.getByRole('button', { name: '从项目目录导入' }))
+    await openGearPanel(user)
+    await user.click(screen.getByRole('menuitem', { name: '从项目目录导入' }))
 
     expect(await screen.findByText('目录中没有找到工程数据')).toBeInTheDocument()
   })

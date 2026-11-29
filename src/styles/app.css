@@ -17,7 +17,9 @@
   background: var(--paper-rail);
   border-right: 1px solid var(--rule);
   padding: 16px 12px;
-  overflow-y: auto;
+  /* 侧栏本身不滚动，滚动交给工程列表 */
+  overflow: hidden;
+  min-height: 0;
 }
 
 .project-rail__title {
@@ -26,16 +28,30 @@
   margin-bottom: 12px;
 }
 
+.project-rail__compact {
+  display: none;
+  align-items: center;
+  gap: 8px;
+}
+
 .project-rail__list {
   list-style: none;
   margin: 0;
   padding: 0;
-  flex: 1;
+  /* 工程列表是唯一的滚动容器，工程再多也不影响底部固定条 */
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.project-rail__entry {
+  display: flex;
+  align-items: center;
 }
 
 .project-rail__item {
-  display: block;
-  width: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
   text-align: left;
   background: none;
   border: none;
@@ -44,6 +60,9 @@
   font-family: var(--font-title);
   font-size: 15px;
   color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .project-rail__item:hover {
@@ -56,54 +75,45 @@
   color: var(--ink-text);
 }
 
+.project-rail__more {
+  flex: 0 0 auto;
+  background: none;
+  border: none;
+  padding: 2px 4px;
+  font-size: 13px;
+  line-height: 1;
+  color: var(--ink-faint);
+  opacity: 0;
+}
+
+.project-rail__entry:hover .project-rail__more,
+.project-rail__more:focus-visible {
+  opacity: 1;
+}
+
+/* 触屏设备没有悬停，直接显示更多操作入口 */
+@media (hover: none) {
+  .project-rail__more {
+    opacity: 1;
+  }
+}
+
 .project-rail__select {
   display: none;
 }
 
-.project-rail__data {
-  margin-top: 12px;
+.project-rail__footer {
+  flex-shrink: 0;
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.project-rail__directory {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding-bottom: 8px;
-  margin-bottom: 4px;
-  border-bottom: 1px solid var(--rule-faint);
-}
-
-.project-rail__directory-label {
-  margin: 0;
-  font-size: 12px;
-  color: var(--ink-muted);
-  word-break: break-word;
-}
-
-.project-rail__file-label {
-  position: relative;
-  text-align: center;
-}
-
-.project-rail__file {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-}
-
-.project-rail__message {
-  margin: 0;
-  font-size: 12px;
-  color: var(--ink-muted);
-  word-break: break-word;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--rule);
 }
 
 .project-rail__create {
-  margin-top: 12px;
+  flex: 1 1 auto;
   background: none;
   border: 1px solid var(--rule);
   padding: 6px 8px;
@@ -111,16 +121,119 @@
   color: var(--ink-muted);
 }
 
-.project-rail__actions {
-  margin-top: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
 .project-rail__create:hover {
   color: var(--ink-text);
   border-color: var(--ink-muted);
+}
+
+.project-rail__gear {
+  flex: 0 0 auto;
+  background: none;
+  border: 1px solid var(--rule);
+  padding: 4px 8px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ink-muted);
+}
+
+.project-rail__gear:hover {
+  color: var(--ink-text);
+  border-color: var(--ink-muted);
+}
+
+.project-rail__gear[aria-expanded='true'] {
+  background: var(--rail-active);
+  color: var(--ink-text);
+}
+
+/* ---------- 侧栏浮层 ---------- */
+
+.rail-menu {
+  position: fixed;
+  z-index: 30;
+  min-width: 180px;
+  max-width: 260px;
+  background: var(--paper-panel);
+  border: 1px solid var(--rule);
+  box-shadow: 0 8px 24px rgba(60, 50, 30, 0.14);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rail-menu__item {
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: none;
+  padding: 6px 8px;
+  font-size: 13px;
+  color: var(--ink-text);
+}
+
+.rail-menu__item:hover {
+  background: var(--paper-rail);
+}
+
+.rail-menu__item--danger {
+  color: var(--recheck);
+}
+
+.rail-menu__status {
+  margin: 0;
+  padding: 4px 8px;
+  font-size: 12px;
+  color: var(--ink-muted);
+  word-break: break-word;
+}
+
+.rail-menu__separator {
+  height: 1px;
+  background: var(--rule-faint);
+  margin: 4px 0;
+}
+
+/* ---------- 提示浮层 ---------- */
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 480px;
+  background: var(--paper-panel);
+  border: 1px solid var(--rule);
+  box-shadow: 0 8px 24px rgba(60, 50, 30, 0.14);
+  padding: 8px 12px;
+  font-size: 13px;
+  color: var(--ink-text);
+}
+
+.toast--error {
+  border-color: var(--recheck);
+}
+
+.toast__text {
+  flex: 1 1 auto;
+}
+
+.toast__close {
+  flex: 0 0 auto;
+  background: none;
+  border: none;
+  padding: 0 2px;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--ink-faint);
+}
+
+.toast__close:hover {
+  color: var(--ink-text);
 }
 
 /* ---------- 泳道区 ---------- */
@@ -940,6 +1053,14 @@
     display: none;
   }
 
+  .project-rail__compact {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1 1 140px;
+    min-width: 0;
+  }
+
   .project-rail__select {
     display: block;
     flex: 1 1 140px;
@@ -954,48 +1075,32 @@
     color: var(--ink-text);
   }
 
-  .project-rail__actions {
-    flex-direction: row;
-    margin-top: 0;
+  .project-rail__compact-more {
+    flex: 0 0 auto;
+    background: none;
+    border: 1px solid var(--rule);
+    padding: 4px 8px;
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--ink-muted);
   }
 
-  .project-rail__actions .button,
-  .project-rail__create {
-    white-space: nowrap;
+  .project-rail__compact-more:disabled {
+    color: var(--ink-ghost);
+    cursor: not-allowed;
   }
 
-  .project-rail__create {
-    margin-top: 0;
+  .project-rail__footer {
     margin-left: auto;
-  }
-
-  .project-rail__data {
-    flex-direction: row;
-    align-items: center;
-    flex-wrap: wrap;
-    width: 100%;
     margin-top: 0;
+    padding-top: 0;
+    border-top: none;
   }
 
-  .project-rail__directory {
-    flex-direction: row;
-    flex-wrap: wrap;
-    width: 100%;
-    padding-bottom: 0;
-    margin-bottom: 0;
-    border-bottom: none;
-  }
-
-  .project-rail__directory-label {
-    flex: 1 1 100%;
-  }
-
-  .project-rail__file-label {
-    text-align: left;
-  }
-
-  .project-rail__message {
-    flex: 1 1 100%;
+  .project-rail__create {
+    flex: 0 0 auto;
+    margin-top: 0;
+    white-space: nowrap;
   }
 
   .lanes {

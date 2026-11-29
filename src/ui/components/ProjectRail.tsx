@@ -1,4 +1,8 @@
+import { useRef, useState } from 'react'
 import type { Project } from '@/domain/types'
+import { GearPanel } from './GearPanel'
+import { ProjectMenu } from './ProjectMenu'
+import { RailMenu, type RailMenuAnchor } from './RailMenu'
 
 export interface ProjectRailProps {
   projects: readonly Project[]
@@ -13,8 +17,6 @@ export interface ProjectRailProps {
   onRequestImportBackup: () => void
   /** 触发选择项目文件夹（不支持目录 API 时） */
   onRequestFolderImport: () => void
-  /** 数据操作的结果或错误提示 */
-  dataMessage?: string | null
   /** 浏览器是否支持项目目录 */
   directorySupported: boolean
   /** 当前绑定的项目根目录名 */
@@ -29,7 +31,9 @@ export interface ProjectRailProps {
 /**
  * 左侧项目栏。
  *
- * 列出全部工程，当前工程高亮并以左侧竖条标识。
+ * 分为固定标题、独立滚动的工程列表与底部固定条三段：
+ * 工程数量增长时只滚动列表，底部的新建入口与齿轮入口始终可见。
+ * 工程的重命名与删除由右键菜单或工程项上的「⋯」按钮呼出。
  */
 export function ProjectRail({
   projects,
@@ -41,7 +45,6 @@ export function ProjectRail({
   onExportBackup,
   onRequestImportBackup,
   onRequestFolderImport,
-  dataMessage,
   directorySupported,
   directoryName,
   directoryPermission,
@@ -49,32 +52,61 @@ export function ProjectRail({
   onReauthorizeDirectory,
   onImportDirectory,
 }: ProjectRailProps) {
-  const selected = projects.find((p) => p.id === selectedProjectId)
+  /** 当前展开的工程菜单 */
+  const [menu, setMenu] = useState<{ projectId: string; anchor: RailMenuAnchor } | null>(null)
+  const menuProject = menu ? projects.find((project) => project.id === menu.projectId) : undefined
+  /** 齿轮面板是否展开 */
+  const [gearOpen, setGearOpen] = useState(false)
+  /** 齿轮按钮元素，作为面板的定位锚点 */
+  const gearRef = useRef<HTMLButtonElement | null>(null)
 
   return (
     <nav className="project-rail" aria-label="工程列表">
       <h2 className="project-rail__title">工程</h2>
 
-      {/* 窄屏下项目栏收起，用下拉框切换工程 */}
-      <select
-        className="project-rail__select"
-        aria-label="选择工程"
-        value={selectedProjectId ?? ''}
-        onChange={(event) => {
-          if (event.target.value) onSelect(event.target.value)
-        }}
-      >
-        {projects.length === 0 ? <option value="">选择工程</option> : null}
-        {projects.map((project) => (
-          <option key={project.id} value={project.id}>
-            {project.name}
-          </option>
-        ))}
-      </select>
+      {/* 窄屏下项目栏收起为顶部下拉选择 */}
+      <div className="project-rail__compact">
+        <select
+          className="project-rail__select"
+          aria-label="选择工程"
+          value={selectedProjectId ?? ''}
+          onChange={(event) => {
+            if (event.target.value) onSelect(event.target.value)
+          }}
+        >
+          {projects.length === 0 ? <option value="">选择工程</option> : null}
+          {projects.map((project) => (
+            <option key={project.id} value={project.id}>
+              {project.name}
+            </option>
+          ))}
+        </select>
+
+        {/* 窄屏没有工程列表，用这个入口呼出当前工程的菜单 */}
+        <button
+          type="button"
+          className="project-rail__compact-more"
+          aria-label="当前工程的更多操作"
+          aria-haspopup="menu"
+          disabled={selectedProjectId === null}
+          onClick={(event) => {
+            if (!selectedProjectId) return
+            setGearOpen(false)
+            const element = event.currentTarget
+            setMenu((current) =>
+              current?.projectId === selectedProjectId
+                ? null
+                : { projectId: selectedProjectId, anchor: { kind: 'element', element } },
+            )
+          }}
+        >
+          ⋯
+        </button>
+      </div>
 
       <ul className="project-rail__list">
         {projects.map((project) => (
-          <li key={project.id}>
+          <li key={project.id} className="project-rail__entry">
             <button
               type="button"
               className={
@@ -84,83 +116,109 @@ export function ProjectRail({
               }
               aria-current={project.id === selectedProjectId ? 'true' : undefined}
               onClick={() => onSelect(project.id)}
+              onContextMenu={(event) => {
+                event.preventDefault()
+                setGearOpen(false)
+                setMenu({
+                  projectId: project.id,
+                  anchor: { kind: 'point', x: event.clientX, y: event.clientY },
+                })
+              }}
             >
               {project.name}
+            </button>
+
+            <button
+              type="button"
+              className="project-rail__more"
+              aria-label={`${project.name} 的更多操作`}
+              aria-haspopup="menu"
+              onClick={(event) => {
+                setGearOpen(false)
+                const element = event.currentTarget
+                // 再次点击同一个「⋯」按钮时收起菜单
+                setMenu((current) =>
+                  current?.projectId === project.id
+                    ? null
+                    : { projectId: project.id, anchor: { kind: 'element', element } },
+                )
+              }}
+            >
+              ⋯
             </button>
           </li>
         ))}
       </ul>
 
-      {selected ? (
-        <div className="project-rail__actions">
-          <button
-            type="button"
-            className="button button--small"
-            onClick={() => onRename(selected.id)}
-          >
-            重命名工程
-          </button>
-          <button
-            type="button"
-            className="button button--small"
-            onClick={() => onDelete(selected.id)}
-          >
-            删除工程
-          </button>
-        </div>
+      <div className="project-rail__footer">
+        <button
+          type="button"
+          className="project-rail__create"
+          aria-label="新建工程"
+          onClick={onCreate}
+        >
+          <span aria-hidden="true">＋</span>新建工程
+        </button>
+
+        <button
+          type="button"
+          className="project-rail__gear"
+          aria-label="数据与目录设置"
+          aria-haspopup="menu"
+          aria-expanded={gearOpen}
+          ref={gearRef}
+          onClick={() => {
+            setMenu(null)
+            setGearOpen((open) => !open)
+          }}
+        >
+          ⚙
+        </button>
+      </div>
+
+      {gearOpen && gearRef.current ? (
+        <RailMenu
+          anchor={{ kind: 'element', element: gearRef.current }}
+          placement="right"
+          label="数据与目录"
+          onClose={() => setGearOpen(false)}
+        >
+          <GearPanel
+            directorySupported={directorySupported}
+            directoryName={directoryName}
+            directoryPermission={directoryPermission}
+            onSelectDirectory={onSelectDirectory}
+            onReauthorizeDirectory={onReauthorizeDirectory}
+            onImportDirectory={onImportDirectory}
+            onRequestFolderImport={onRequestFolderImport}
+            onExportBackup={onExportBackup}
+            onRequestImportBackup={onRequestImportBackup}
+          />
+        </RailMenu>
       ) : null}
 
-      <button type="button" className="project-rail__create" onClick={onCreate}>
-        新建工程
-      </button>
-
-      <div className="project-rail__data">
-        {directorySupported ? (
-          <div className="project-rail__directory">
-            <p className="project-rail__directory-label">
-              项目目录：{directoryName ?? '未设置'}
-            </p>
-            <button type="button" className="project-rail__create" onClick={onSelectDirectory}>
-              {directoryName ? '更换项目目录' : '选择项目目录'}
-            </button>
-            {directoryName && directoryPermission !== 'granted' ? (
-              <button
-                type="button"
-                className="project-rail__create"
-                onClick={onReauthorizeDirectory}
-              >
-                重新授权项目目录
-              </button>
-            ) : null}
-            <button type="button" className="project-rail__create" onClick={onImportDirectory}>
-              从项目目录导入
-            </button>
-          </div>
-        ) : (
-          <div className="project-rail__directory">
-            <p className="project-rail__directory-label">当前浏览器不支持目录自动同步</p>
-            <button
-              type="button"
-              className="project-rail__create"
-              onClick={onRequestFolderImport}
-            >
-              从项目文件夹导入
-            </button>
-          </div>
-        )}
-
-        <button type="button" className="project-rail__create" onClick={onExportBackup}>
-          导出备份
-        </button>
-        <button type="button" className="project-rail__create" onClick={onRequestImportBackup}>
-          导入备份
-        </button>
-        {dataMessage ? (
-          <p className="project-rail__message" role="status">
-            {dataMessage}
-          </p>
-        ) : null}
-      </div>
+      {menu && menuProject ? (
+        <RailMenu
+          anchor={menu.anchor}
+          placement="below"
+          label="工程操作"
+          onClose={() => setMenu(null)}
+        >
+          <ProjectMenu
+            projectName={menuProject.name}
+            onRename={() => {
+              const projectId = menu.projectId
+              setMenu(null)
+              onRename(projectId)
+            }}
+            onDelete={() => {
+              const projectId = menu.projectId
+              setMenu(null)
+              onDelete(projectId)
+            }}
+          />
+        </RailMenu>
+      ) : null}
     </nav>
   )
 }

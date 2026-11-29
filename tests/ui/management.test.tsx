@@ -127,7 +127,8 @@ describe('项目与路线管理', () => {
       const user = userEvent.setup()
       await setupWithProject(user)
 
-      await user.click(screen.getByRole('button', { name: '重命名工程' }))
+      await user.click(screen.getByRole('button', { name: '滨江厂房改造 的更多操作' }))
+      await user.click(screen.getByRole('menuitem', { name: '重命名工程' }))
       const input = screen.getByLabelText('工程名称')
       await user.clear(input)
       await user.type(input, '滨江厂房二期')
@@ -144,7 +145,8 @@ describe('项目与路线管理', () => {
       await user.type(screen.getByLabelText('路线名称'), '土建路线')
       await user.click(screen.getByRole('button', { name: '创建路线' }))
 
-      await user.click(screen.getByRole('button', { name: '删除工程' }))
+      await user.click(screen.getByRole('button', { name: '滨江厂房改造 的更多操作' }))
+      await user.click(screen.getByRole('menuitem', { name: '删除工程' }))
 
       const dialog = screen.getByRole('dialog')
       expect(dialog).toHaveTextContent('将同时删除 1 条路线、0 个节点')
@@ -154,7 +156,8 @@ describe('项目与路线管理', () => {
       const user = userEvent.setup()
       await setupWithProject(user)
 
-      await user.click(screen.getByRole('button', { name: '删除工程' }))
+      await user.click(screen.getByRole('button', { name: '滨江厂房改造 的更多操作' }))
+      await user.click(screen.getByRole('menuitem', { name: '删除工程' }))
       await user.click(screen.getByRole('button', { name: '取消删除' }))
 
       expect(screen.getByRole('button', { name: '滨江厂房改造' })).toBeInTheDocument()
@@ -168,7 +171,8 @@ describe('项目与路线管理', () => {
       await user.type(screen.getByLabelText('路线名称'), '土建路线')
       await user.click(screen.getByRole('button', { name: '创建路线' }))
 
-      await user.click(screen.getByRole('button', { name: '删除工程' }))
+      await user.click(screen.getByRole('button', { name: '滨江厂房改造 的更多操作' }))
+      await user.click(screen.getByRole('menuitem', { name: '删除工程' }))
       await user.click(screen.getByRole('button', { name: '确认删除' }))
 
       expect(screen.queryByRole('button', { name: '滨江厂房改造' })).not.toBeInTheDocument()
@@ -180,7 +184,8 @@ describe('项目与路线管理', () => {
       const user = userEvent.setup()
       await setupWithProject(user)
 
-      await user.click(screen.getByRole('button', { name: '删除工程' }))
+      await user.click(screen.getByRole('button', { name: '滨江厂房改造 的更多操作' }))
+      await user.click(screen.getByRole('menuitem', { name: '删除工程' }))
 
       expect(screen.getByText(/此操作不可撤销/)).toBeInTheDocument()
     })
