@@ -1,3 +1,4 @@
+import type { ProjectBundle } from '@/data/backup'
 import type { LedgerRepository } from '@/data/repository'
 import type { Issue, Node, Project, Todo, Track } from '@/domain/types'
 import { LedgerStore } from './store'
@@ -138,6 +139,22 @@ export class InMemoryRepo implements LedgerRepository {
     for (const todo of todos) this.todos.set(todo.id, todo)
     for (const issue of issues) this.issues.set(issue.id, issue)
     this.nodes.set(node.id, node)
+  }
+
+  async replaceAll(bundles: readonly ProjectBundle[]): Promise<void> {
+    this.projects.clear()
+    this.tracks.clear()
+    this.nodes.clear()
+    this.todos.clear()
+    this.issues.clear()
+
+    for (const bundle of bundles) {
+      this.projects.set(bundle.project.id, bundle.project)
+      for (const track of bundle.tracks) this.tracks.set(track.id, track)
+      for (const node of bundle.nodes) this.nodes.set(node.id, node)
+      for (const todo of bundle.todos) this.todos.set(todo.id, todo)
+      for (const issue of bundle.issues) this.issues.set(issue.id, issue)
+    }
   }
 }
 

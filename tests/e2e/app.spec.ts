@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 
 /**
@@ -292,6 +293,35 @@ test.describe('工程项目推进台账', () => {
     await clickButton(page, '撤销解决')
     await expect(page.getByText('已由供电所完成接驳')).toBeVisible()
     await expect(page.getByRole('button', { name: '标记解决' })).toBeVisible()
+  })
+
+  test('导出备份并导入覆盖现有数据', async ({ page }, testInfo) => {
+    await createProjectWithNodes(page, ['基础验收'])
+
+    const downloadPromise = page.waitForEvent('download')
+    await clickButton(page, '导出备份')
+    const download = await downloadPromise
+    const backupPath = testInfo.outputPath('backup.json')
+    await download.saveAs(backupPath)
+
+    const backup = JSON.parse(await readFile(backupPath, 'utf8')) as {
+      format: string
+      projects: unknown[]
+    }
+    expect(backup.format).toBe('project-ledger/backup')
+    expect(backup.projects).toHaveLength(1)
+
+    // 新建一个稍后应被导入覆盖的工程
+    await clickButton(page, '新建工程')
+    await fillField(page, '工程名称', '待替换工程')
+    await clickButton(page, '创建工程')
+
+    await page.getByLabel('选择备份文件').setInputFiles(backupPath)
+    await expect(page.getByRole('dialog', { name: '导入备份' })).toBeVisible()
+    await clickButton(page, '确认导入')
+
+    await expect(page.getByRole('button', { name: '滨江厂房改造' })).toBeVisible()
+    await expect(page.getByRole('button', { name: '待替换工程' })).toHaveCount(0)
   })
 
   test('数据在刷新后仍然保留', async ({ page }) => {

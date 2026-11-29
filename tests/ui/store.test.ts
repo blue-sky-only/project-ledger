@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Project } from '@/domain/types'
+import type { Node, Project, Track } from '@/domain/types'
 import { LedgerStore } from '@/ui/store'
 import { InMemoryRepo } from '@/ui/testHarness'
 
@@ -565,6 +565,61 @@ describe('LedgerStore', () => {
       store.resolveIssue(issueId, '补充处理细节')
 
       expect(store.getState().nodes[0]?.status).toBe('completed')
+    })
+  })
+
+  describe('备份导入', () => {
+    const project: Project = {
+      id: 'p-import',
+      name: '导入工程',
+      createdAt: '2026-11-29T00:00:00.000Z',
+      updatedAt: '2026-11-29T00:00:00.000Z',
+    }
+    const track: Track = {
+      id: 't-import',
+      projectId: project.id,
+      name: '导入路线',
+      order: 0,
+      createdAt: '2026-11-29T00:00:00.000Z',
+    }
+    const node: Node = {
+      id: 'n-import',
+      trackId: track.id,
+      title: '导入节点',
+      status: 'active',
+      awaitingConfirm: false,
+      order: 0,
+      createdAt: '2026-11-29T00:00:00.000Z',
+    }
+
+    it('导入备份后替换本机数据', async () => {
+      const store = new LedgerStore(new InMemoryRepo())
+      store.createProject('旧工程')
+      await store.flush()
+
+      await store.importBundles([
+        { project, tracks: [track], nodes: [node], todos: [], issues: [] },
+      ])
+
+      const state = store.getState()
+      expect(state.projects.map((p) => p.name)).toEqual(['导入工程'])
+      expect(state.tracks.map((t) => t.id)).toEqual(['t-import'])
+      expect(state.nodes.map((n) => n.id)).toEqual(['n-import'])
+      expect(state.selectedProjectId).toBe('p-import')
+    })
+
+    it('导入空备份后清空全部数据', async () => {
+      const store = new LedgerStore(new InMemoryRepo())
+      store.createProject('旧工程')
+      await store.flush()
+
+      await store.importBundles([])
+
+      const state = store.getState()
+      expect(state.projects).toEqual([])
+      expect(state.tracks).toEqual([])
+      expect(state.nodes).toEqual([])
+      expect(state.selectedProjectId).toBeNull()
     })
   })
 

@@ -1,0 +1,181 @@
+import { describe, expect, it } from 'vitest'
+import {
+  BACKUP_FORMAT,
+  BACKUP_VERSION,
+  buildBackup,
+  groupIntoBundles,
+  parseBackup,
+  serializeBackup,
+} from '@/data/backup'
+import type { Issue, Node, Project, Todo, Track } from '@/domain/types'
+
+function makeProject(id: string, name: string): Project {
+  return {
+    id,
+    name,
+    createdAt: '2026-11-29T00:00:00.000Z',
+    updatedAt: '2026-11-29T00:00:00.000Z',
+  }
+}
+
+function makeTrack(id: string, projectId: string, order = 0): Track {
+  return { id, projectId, name: `路线${id}`, order, createdAt: '2026-11-29T00:00:00.000Z' }
+}
+
+function makeNode(id: string, trackId: string): Node {
+  return {
+    id,
+    trackId,
+    title: `节点${id}`,
+    status: 'pending',
+    awaitingConfirm: false,
+    order: 0,
+    createdAt: '2026-11-29T00:00:00.000Z',
+  }
+}
+
+function makeTodo(id: string, nodeId: string): Todo {
+  return { id, nodeId, title: `代办${id}`, done: false, createdAt: '2026-11-29T00:00:00.000Z' }
+}
+
+function makeIssue(id: string, nodeId: string): Issue {
+  return {
+    id,
+    nodeId,
+    title: `问题${id}`,
+    status: 'open',
+    createdAt: '2026-11-29T00:00:00.000Z',
+  }
+}
+
+function makeData() {
+  return {
+    projects: [makeProject('p1', '工程一'), makeProject('p2', '工程二')],
+    tracks: [makeTrack('t1', 'p1'), makeTrack('t2', 'p2')],
+    nodes: [makeNode('n1', 't1'), makeNode('n2', 't2')],
+    todos: [makeTodo('todo1', 'n1'), makeTodo('todo2', 'n2')],
+    issues: [makeIssue('i1', 'n1'), makeIssue('i2', 'n2')],
+  }
+}
+
+describe('备份数据分组', () => {
+  it('按工程分组路线、节点、代办与问题', () => {
+    const bundles = groupIntoBundles(makeData())
+
+    expect(bundles).toHaveLength(2)
+    expect(bundles[0]?.project.name).toBe('工程一')
+    expect(bundles[0]?.tracks.map((t) => t.id)).toEqual(['t1'])
+    expect(bundles[0]?.nodes.map((n) => n.id)).toEqual(['n1'])
+    expect(bundles[0]?.todos.map((t) => t.id)).toEqual(['todo1'])
+    expect(bundles[0]?.issues.map((i) => i.id)).toEqual(['i1'])
+  })
+
+  it('忽略不属于任何工程的孤立数据', () => {
+    const data = makeData()
+    data.tracks.push(makeTrack('orphan', 'missing'))
+    data.nodes.push(makeNode('orphan-node', 'missing-track'))
+
+    const bundles = groupIntoBundles(data)
+
+    expect(bundles.flatMap((b) => b.tracks.map((t) => t.id))).not.toContain('orphan')
+    expect(bundles.flatMap((b) => b.nodes.map((n) => n.id))).not.toContain('orphan-node')
+  })
+})
+
+describe('备份序列化与解析', () => {
+  it('生成的备份包含格式、版本与工程数据', () => {
+    const backup = buildBackup(makeData(), '2026-11-29T12:00:00.000Z')
+
+    expect(backup.format).toBe(BACKUP_FORMAT)
+    expect(backup.version).toBe(BACKUP_VERSION)
+    expect(backup.exportedAt).toBe('2026-11-29T12:00:00.000Z')
+    expect(backup.projects).toHaveLength(2)
+  })
+
+  it('序列化后可以完整解析回来', () => {
+    const text = serializeBackup(makeData(), '2026-11-29T12:00:00.000Z')
+
+    expect(parseBackup(text)).toEqual(groupIntoBundles(makeData()))
+  })
+
+  it('不是有效 JSON 时给出中文错误', () => {
+    expect(() => parseBackup('{')).toThrow('文件不是有效的 JSON')
+  })
+
+  it('不是本应用的备份时拒绝', () => {
+    expect(() => parseBackup(JSON.stringify({ format: 'other', version: 1, projects: [] }))).toThrow(
+      '不是本应用导出的备份文件',
+    )
+  })
+
+  it('版本不受支持时拒绝', () => {
+    expect(() =>
+      parseBackup(JSON.stringify({ format: BACKUP_FORMAT, version: 99, projects: [] })),
+    ).toThrow('备份文件版本不受支持')
+  })
+
+  it('缺少工程数组时拒绝', () => {
+    expect(() =>
+      parseBackup(
+        JSON.stringify({
+          format: BACKUP_FORMAT,
+          version: BACKUP_VERSION,
+          exportedAt: '2026-11-29T12:00:00.000Z',
+        }),
+      ),
+    ).toThrow('备份文件缺少工程数据')
+  })
+
+  it('缺少明细数组时按空数组处理', () => {
+    const parsed = parseBackup(
+      JSON.stringify({
+        format: BACKUP_FORMAT,
+        version: BACKUP_VERSION,
+        exportedAt: '2026-11-29T12:00:00.000Z',
+        projects: [{ project: makeProject('p1', '工程一') }],
+      }),
+    )
+
+    expect(parsed[0]?.tracks).toEqual([])
+    expect(parsed[0]?.nodes).toEqual([])
+    expect(parsed[0]?.todos).toEqual([])
+    expect(parsed[0]?.issues).toEqual([])
+  })
+
+  it('丢弃不属于该工程的明细数据', () => {
+    const parsed = parseBackup(
+      JSON.stringify({
+        format: BACKUP_FORMAT,
+        version: BACKUP_VERSION,
+        exportedAt: '2026-11-29T12:00:00.000Z',
+        projects: [
+          {
+            project: makeProject('p1', '工程一'),
+            tracks: [makeTrack('t1', 'p1'), makeTrack('t2', 'p2')],
+            nodes: [makeNode('n1', 't1'), makeNode('n2', 't2')],
+            todos: [makeTodo('todo1', 'n1'), makeTodo('todo2', 'n2')],
+            issues: [makeIssue('i1', 'n1'), makeIssue('i2', 'n2')],
+          },
+        ],
+      }),
+    )
+
+    expect(parsed[0]?.tracks.map((t) => t.id)).toEqual(['t1'])
+    expect(parsed[0]?.nodes.map((n) => n.id)).toEqual(['n1'])
+    expect(parsed[0]?.todos.map((t) => t.id)).toEqual(['todo1'])
+    expect(parsed[0]?.issues.map((i) => i.id)).toEqual(['i1'])
+  })
+
+  it('工程缺少 id 或名称时拒绝', () => {
+    expect(() =>
+      parseBackup(
+        JSON.stringify({
+          format: BACKUP_FORMAT,
+          version: BACKUP_VERSION,
+          exportedAt: '2026-11-29T12:00:00.000Z',
+          projects: [{ project: { name: '工程一' } }],
+        }),
+      ),
+    ).toThrow('备份文件中的工程数据不完整')
+  })
+})

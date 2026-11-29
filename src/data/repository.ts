@@ -1,3 +1,4 @@
+import type { ProjectBundle } from './backup'
 import type { Issue, Node, Project, Todo, Track } from '@/domain/types'
 
 /**
@@ -38,4 +39,7 @@ export interface LedgerRepository {
     todos: readonly Todo[],
     issues: readonly Issue[],
   ): Promise<void>
+
+  /** 用备份中的工程整体替换现有全部数据 */
+  replaceAll(bundles: readonly ProjectBundle[]): Promise<void>
 }

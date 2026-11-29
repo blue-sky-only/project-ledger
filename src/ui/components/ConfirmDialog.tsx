@@ -9,19 +9,30 @@ export interface ConfirmDialogProps {
   message: string
   onConfirm: () => void
   onCancel: () => void
+  /** 确认按钮文案，默认「确认删除」 */
+  confirmLabel?: string
+  /** 取消按钮文案，默认「取消删除」 */
+  cancelLabel?: string
 }
 
-export function ConfirmDialog({ title, message, onConfirm, onCancel }: ConfirmDialogProps) {
+export function ConfirmDialog({
+  title,
+  message,
+  onConfirm,
+  onCancel,
+  confirmLabel = '确认删除',
+  cancelLabel = '取消删除',
+}: ConfirmDialogProps) {
   return (
     <div className="confirm" role="dialog" aria-modal="true" aria-label={title}>
       <h2 className="confirm__title">{title}</h2>
       <p className="confirm__message">{message}</p>
       <div className="confirm__actions">
         <button type="button" className="button" onClick={onCancel}>
-          取消删除
+          {cancelLabel}
         </button>
         <button type="button" className="button button--danger" onClick={onConfirm}>
-          确认删除
+          {confirmLabel}
         </button>
       </div>
     </div>

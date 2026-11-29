@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { parseBackup, serializeBackup, type ProjectBundle } from '@/data/backup'
 import { db } from '@/data/db'
 import { LedgerRepo } from '@/data/repo'
 import { LedgerStore } from './store'
@@ -36,6 +37,10 @@ export function App({ harness }: AppProps = {}) {
   const [pending, setPending] = useState<PendingAction>(null)
   /** 新建节点的目标路线 */
   const [nodeTrackId, setNodeTrackId] = useState<string | null>(null)
+  /** 待确认导入的备份内容 */
+  const [importBundles, setImportBundles] = useState<ProjectBundle[] | null>(null)
+  /** 备份操作的结果或错误提示 */
+  const [dataMessage, setDataMessage] = useState<string | null>(null)
   /** 打开抽屉前的触发元素，抽屉关闭后焦点回到这里 */
   const lastTriggerRef = useRef<HTMLElement | null>(null)
 
@@ -75,6 +80,48 @@ export function App({ harness }: AppProps = {}) {
   const movingNode =
     pending?.kind === 'move-node' ? state.nodes.find((n) => n.id === pending.nodeId) : undefined
   const projectTracks = state.tracks.filter((t) => t.projectId === state.selectedProjectId)
+
+  /** 导出全量备份为 JSON 文件 */
+  function handleExportBackup() {
+    try {
+      const text = serializeBackup(state)
+      const blob = new Blob([text], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `project-ledger-backup-${today()}.json`
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(url), 0)
+      setDataMessage('已导出备份')
+    } catch {
+      setDataMessage('导出失败，请检查浏览器是否允许下载文件')
+    }
+  }
+
+  /** 读取备份文件并进入确认流程 */
+  async function handleImportBackup(file: File) {
+    try {
+      const bundles = parseBackup(await file.text())
+      setDataMessage(null)
+      setImportBundles(bundles)
+    } catch (error) {
+      setDataMessage(error instanceof Error ? error.message : '导入失败，请检查备份文件')
+    }
+  }
+
+  /** 确认后用备份整体替换本机数据 */
+  async function handleConfirmImport() {
+    if (!importBundles) return
+
+    const bundles = importBundles
+    setImportBundles(null)
+    try {
+      await store.importBundles(bundles)
+      setDataMessage('已导入备份')
+    } catch {
+      setDataMessage('导入失败，数据未写入浏览器存储')
+    }
+  }
 
   function handleCreateProject(name: string) {
     const result = store.createProject(name)
@@ -294,6 +341,16 @@ export function App({ harness }: AppProps = {}) {
     )
   }
   const confirm = deleteMessage()
+  const importTotals = importBundles
+    ? importBundles.reduce(
+        (totals, bundle) => ({
+          projects: totals.projects + 1,
+          tracks: totals.tracks + bundle.tracks.length,
+          nodes: totals.nodes + bundle.nodes.length,
+        }),
+        { projects: 0, tracks: 0, nodes: 0 },
+      )
+    : null
 
   return (
     <div className="app">
@@ -308,6 +365,11 @@ export function App({ harness }: AppProps = {}) {
         onCreate={() => setFormLevel('project')}
         onRename={(projectId) => setPending({ kind: 'rename-project', projectId })}
         onDelete={(projectId) => setPending({ kind: 'delete-project', projectId })}
+        onExportBackup={handleExportBackup}
+        onImportBackup={(file) => {
+          void handleImportBackup(file)
+        }}
+        dataMessage={dataMessage}
       />
 
       <main className="lanes">{renderContent()}</main>
@@ -405,7 +467,18 @@ export function App({ harness }: AppProps = {}) {
         </div>
       ) : null}
 
-      {confirm ? (
+      {importBundles && importTotals ? (
+        <ConfirmDialog
+          title="导入备份"
+          message={`将用备份中的 ${importTotals.projects} 个工程、${importTotals.tracks} 条路线、${importTotals.nodes} 个节点替换当前本机数据，此操作不可撤销。`}
+          confirmLabel="确认导入"
+          cancelLabel="取消"
+          onConfirm={() => {
+            void handleConfirmImport()
+          }}
+          onCancel={() => setImportBundles(null)}
+        />
+      ) : confirm ? (
         <ConfirmDialog
           title={confirm.title}
           message={confirm.message}

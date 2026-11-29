@@ -7,6 +7,12 @@ export interface ProjectRailProps {
   onCreate: () => void
   onRename: (projectId: string) => void
   onDelete: (projectId: string) => void
+  /** 导出全量备份文件 */
+  onExportBackup: () => void
+  /** 导入备份文件 */
+  onImportBackup: (file: File) => void
+  /** 数据操作的结果或错误提示 */
+  dataMessage?: string | null
 }
 
 /**
@@ -21,6 +27,9 @@ export function ProjectRail({
   onCreate,
   onRename,
   onDelete,
+  onExportBackup,
+  onImportBackup,
+  dataMessage,
 }: ProjectRailProps) {
   const selected = projects.find((p) => p.id === selectedProjectId)
 
@@ -86,6 +95,31 @@ export function ProjectRail({
       <button type="button" className="project-rail__create" onClick={onCreate}>
         新建工程
       </button>
+
+      <div className="project-rail__data">
+        <button type="button" className="project-rail__create" onClick={onExportBackup}>
+          导出备份
+        </button>
+        <label className="project-rail__create project-rail__file-label">
+          导入备份
+          <input
+            className="project-rail__file"
+            type="file"
+            accept=".json,application/json"
+            aria-label="选择备份文件"
+            onChange={(event) => {
+              const file = event.target.files?.[0]
+              if (file) onImportBackup(file)
+              event.target.value = ''
+            }}
+          />
+        </label>
+        {dataMessage ? (
+          <p className="project-rail__message" role="status">
+            {dataMessage}
+          </p>
+        ) : null}
+      </div>
     </nav>
   )
 }

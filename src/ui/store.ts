@@ -1,3 +1,4 @@
+import type { ProjectBundle } from '@/data/backup'
 import type { LedgerRepository } from '@/data/repository'
 import { completeNode, confirmNode } from '@/domain/completion'
 import { detectImplicitRollback, type EditOperation } from '@/domain/implicitRollback'
@@ -140,6 +141,13 @@ export class LedgerStore {
       selectedProjectId: projects[0]?.id ?? null,
       loaded: true,
     })
+  }
+
+  /** 用备份数据整体替换本机数据 */
+  async importBundles(bundles: readonly ProjectBundle[]): Promise<void> {
+    await this.flush()
+    await this.repo.replaceAll(bundles)
+    await this.load()
   }
 
   // ---------- 选择 ----------

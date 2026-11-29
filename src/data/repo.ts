@@ -1,3 +1,4 @@
+import type { ProjectBundle } from './backup'
 import type { LedgerDb } from './db'
 import type { LedgerRepository } from './repository'
 import type { Issue, Node, Project, Todo, Track } from '@/domain/types'
@@ -164,6 +165,31 @@ export class LedgerRepo implements LedgerRepository {
         await this.db.todos.bulkPut([...todos])
         await this.db.issues.bulkPut([...issues])
         await this.db.nodes.put(node)
+      },
+    )
+  }
+
+  // ---------- 组合操作 ----------
+
+  /** 用备份中的工程整体替换现有全部数据 */
+  async replaceAll(bundles: readonly ProjectBundle[]): Promise<void> {
+    await this.db.transaction(
+      'rw',
+      [this.db.projects, this.db.tracks, this.db.nodes, this.db.todos, this.db.issues],
+      async () => {
+        await this.db.projects.clear()
+        await this.db.tracks.clear()
+        await this.db.nodes.clear()
+        await this.db.todos.clear()
+        await this.db.issues.clear()
+
+        for (const bundle of bundles) {
+          await this.db.projects.put(bundle.project)
+          await this.db.tracks.bulkPut([...bundle.tracks])
+          await this.db.nodes.bulkPut([...bundle.nodes])
+          await this.db.todos.bulkPut([...bundle.todos])
+          await this.db.issues.bulkPut([...bundle.issues])
+        }
       },
     )
   }

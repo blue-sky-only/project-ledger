@@ -292,6 +292,46 @@ describe('LedgerRepo', () => {
     })
   })
 
+  describe('整体替换', () => {
+    it('用备份数据替换现有全部内容', async () => {
+      await repo.putProject(makeProject())
+      await repo.putTrack(makeTrack())
+      await repo.putNode(makeNode())
+      await repo.putTodo(makeTodo())
+      await repo.putIssue(makeIssue())
+
+      await repo.replaceAll([
+        {
+          project: makeProject({ id: 'p2', name: '新工程' }),
+          tracks: [makeTrack({ id: 't2', projectId: 'p2', name: '设备路线' })],
+          nodes: [makeNode({ id: 'n2', trackId: 't2', title: '设备进场' })],
+          todos: [makeTodo({ id: 'td2', nodeId: 'n2', title: '核对清单' })],
+          issues: [makeIssue({ id: 'is2', nodeId: 'n2', title: '场地未移交' })],
+        },
+      ])
+
+      expect((await repo.listProjects()).map((p) => p.id)).toEqual(['p2'])
+      expect((await repo.listTracks('p2')).map((t) => t.id)).toEqual(['t2'])
+      expect((await repo.listNodes('t2')).map((n) => n.id)).toEqual(['n2'])
+      expect((await repo.listTodos('n2')).map((t) => t.id)).toEqual(['td2'])
+      expect((await repo.listIssues('n2')).map((i) => i.id)).toEqual(['is2'])
+      expect(await repo.listTracks('p1')).toEqual([])
+      expect(await repo.listNodes('t1')).toEqual([])
+    })
+
+    it('空备份清空全部数据', async () => {
+      await repo.putProject(makeProject())
+      await repo.putTrack(makeTrack())
+      await repo.putNode(makeNode())
+
+      await repo.replaceAll([])
+
+      expect(await repo.listProjects()).toEqual([])
+      expect(await repo.listTracks('p1')).toEqual([])
+      expect(await repo.listNodes('t1')).toEqual([])
+    })
+  })
+
   describe('事务原子性', () => {
     it('保存过程中出错时不留下部分写入', async () => {
       const db = createLedgerDb(`atomic-ledger-${Math.random().toString(36).slice(2)}`)
