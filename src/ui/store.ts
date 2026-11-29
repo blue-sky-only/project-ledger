@@ -2,7 +2,7 @@ import type { LedgerRepository } from '@/data/repository'
 import { completeNode, confirmNode } from '@/domain/completion'
 import { detectImplicitRollback, type EditOperation } from '@/domain/implicitRollback'
 import { rollbackTo } from '@/domain/rollback'
-import { canDeleteNode, insertNode, moveNode } from '@/domain/structure'
+import { canDeleteNode, insertNode, moveNode, removeNode } from '@/domain/structure'
 import type { Issue, Node, Project, Todo, Track } from '@/domain/types'
 
 /** 应用状态 */
@@ -50,6 +50,9 @@ export class LedgerStore {
   /** 待写入持久层的操作队列 */
   private pending: Array<() => Promise<void>> = []
 
+  /** 正在执行的持久化链，用于串行化多次 flush 调用 */
+  private flushing: Promise<void> | null = null
+
   constructor(private readonly repo: LedgerRepository) {}
 
   // ---------- 订阅 ----------
@@ -75,12 +78,33 @@ export class LedgerStore {
     this.pending.push(operation)
   }
 
-  /** 执行所有待写入的操作 */
+  /**
+   * 执行所有待写入的操作。
+   *
+   * 多次并发调用会依次排队执行，保证持久层中的写入顺序与操作顺序一致，
+   * 避免较慢的旧写入晚于新写入完成、反而覆盖较新的修改。
+   */
   async flush(): Promise<void> {
-    const operations = this.pending
-    this.pending = []
-    for (const operation of operations) {
-      await operation()
+    const previous = this.flushing ?? Promise.resolve()
+
+    // 前一次写入失败时仍继续执行后续写入，由各自的调用方处理错误。
+    const current = previous.catch(() => undefined).then(async () => {
+      while (this.pending.length > 0) {
+        const operations = this.pending
+        this.pending = []
+        for (const operation of operations) {
+          await operation()
+        }
+      }
+    })
+
+    this.flushing = current
+    try {
+      await current
+    } finally {
+      if (this.flushing === current) {
+        this.flushing = null
+      }
     }
   }
 
@@ -177,15 +201,19 @@ export class LedgerStore {
 
     const trackIds = this.state.tracks.filter((t) => t.projectId === projectId).map((t) => t.id)
     const nodeIds = this.state.nodes.filter((n) => trackIds.includes(n.trackId)).map((n) => n.id)
+    const remainingProjects = this.state.projects.filter((p) => p.id !== projectId)
 
     this.setState({
-      projects: this.state.projects.filter((p) => p.id !== projectId),
+      projects: remainingProjects,
       tracks: this.state.tracks.filter((t) => t.projectId !== projectId),
       nodes: this.state.nodes.filter((n) => !nodeIds.includes(n.id)),
       todos: this.state.todos.filter((t) => !nodeIds.includes(t.nodeId)),
       issues: this.state.issues.filter((i) => !nodeIds.includes(i.nodeId)),
+      // 删除当前工程后自动选中剩余的第一个，避免主区误显示为「没有路线」。
       selectedProjectId:
-        this.state.selectedProjectId === projectId ? null : this.state.selectedProjectId,
+        this.state.selectedProjectId === projectId
+          ? (remainingProjects[0]?.id ?? null)
+          : this.state.selectedProjectId,
       selectedNodeId: null,
     })
 
@@ -235,14 +263,32 @@ export class LedgerStore {
     if (!track) return { ok: false, error: '路线不存在' }
 
     const nodeIds = this.state.nodes.filter((n) => n.trackId === trackId).map((n) => n.id)
+    const previousOrders = new Map(this.state.tracks.map((t) => [t.id, t.order]))
+
+    // 删除后把同工程剩余路线的 order 重排为稠密整数，避免后续新建时出现重复。
+    const remainingTracks = this.state.tracks.filter((t) => t.id !== trackId)
+    const reindexed = remainingTracks
+      .filter((t) => t.projectId === track.projectId)
+      .sort((a, b) => a.order - b.order)
+      .map((t, index) => (t.order === index ? t : { ...t, order: index }))
+    const reindexedById = new Map(reindexed.map((t) => [t.id, t]))
 
     this.setState({
-      tracks: this.state.tracks.filter((t) => t.id !== trackId),
+      tracks: remainingTracks.map((t) => reindexedById.get(t.id) ?? t),
       nodes: this.state.nodes.filter((n) => n.trackId !== trackId),
       todos: this.state.todos.filter((t) => !nodeIds.includes(t.nodeId)),
       issues: this.state.issues.filter((i) => !nodeIds.includes(i.nodeId)),
+      selectedNodeId:
+        this.state.selectedNodeId && nodeIds.includes(this.state.selectedNodeId)
+          ? null
+          : this.state.selectedNodeId,
     })
 
+    for (const t of reindexed) {
+      if (previousOrders.get(t.id) !== t.order) {
+        this.enqueue(() => this.repo.putTrack(t))
+      }
+    }
     this.enqueue(() => this.repo.deleteTrackCascade(trackId))
     return { ok: true }
   }
@@ -301,13 +347,21 @@ export class LedgerStore {
     if (!node) return { ok: false, error: '节点不存在' }
     if (!canDeleteNode(node)) return { ok: false, error: '已完成节点需先回退才能删除' }
 
+    // 删除后重排 order 并重算状态：其后第一个非完成节点接管推进点。
+    const next = removeNode(this.state.nodes, nodeId)
+    const trackNodes = next.filter((n) => n.trackId === node.trackId)
+
     this.setState({
-      nodes: this.state.nodes.filter((n) => n.id !== nodeId),
+      nodes: next,
       todos: this.state.todos.filter((t) => t.nodeId !== nodeId),
       issues: this.state.issues.filter((i) => i.nodeId !== nodeId),
       selectedNodeId: this.state.selectedNodeId === nodeId ? null : this.state.selectedNodeId,
     })
 
+    // 先保存重排后的节点，再级联删除被删节点及其代办与问题。
+    for (const n of trackNodes) {
+      this.enqueue(() => this.repo.putNode(n))
+    }
     this.enqueue(() => this.repo.deleteNodeCascade(nodeId))
     return { ok: true }
   }

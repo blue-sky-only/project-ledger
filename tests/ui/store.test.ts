@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { Project } from '@/domain/types'
 import { LedgerStore } from '@/ui/store'
 import { InMemoryRepo } from '@/ui/testHarness'
 
@@ -200,6 +201,50 @@ describe('LedgerStore', () => {
       expect(store.getState().nodes).toHaveLength(2)
     })
 
+    it('删除推进点后其后第一个节点接管推进点', () => {
+      const store = new LedgerStore(new InMemoryRepo())
+      store.createProject('滨江厂房改造')
+      const projectId = store.getState().selectedProjectId ?? ''
+      store.createTrack(projectId, '土建路线')
+      const trackId = store.getState().tracks[0]?.id ?? ''
+      store.createNode(trackId, '基础验收')
+      store.createNode(trackId, '主体封顶')
+      store.createNode(trackId, '设备进场')
+
+      const activeId = store.getState().nodes.find((n) => n.status === 'active')?.id ?? ''
+      store.deleteNode(activeId)
+
+      const remaining = store
+        .getState()
+        .nodes.filter((n) => n.trackId === trackId)
+        .sort((a, b) => a.order - b.order)
+
+      expect(remaining.map((n) => n.title)).toEqual(['主体封顶', '设备进场'])
+      expect(remaining.map((n) => n.order)).toEqual([0, 1])
+      expect(remaining[0]?.status).toBe('active')
+      expect(remaining[1]?.status).toBe('pending')
+    })
+
+    it('删除节点后的顺序与状态被持久化', async () => {
+      const repo = new InMemoryRepo()
+      const store = new LedgerStore(repo)
+      store.createProject('滨江厂房改造')
+      const projectId = store.getState().selectedProjectId ?? ''
+      store.createTrack(projectId, '土建路线')
+      const trackId = store.getState().tracks[0]?.id ?? ''
+      store.createNode(trackId, '基础验收')
+      store.createNode(trackId, '主体封顶')
+      store.createNode(trackId, '设备进场')
+
+      const activeId = store.getState().nodes.find((n) => n.status === 'active')?.id ?? ''
+      store.deleteNode(activeId)
+      await store.flush()
+
+      const persisted = (await repo.listNodes(trackId)).sort((a, b) => a.order - b.order)
+      expect(persisted.map((n) => n.order)).toEqual([0, 1])
+      expect(persisted[0]?.status).toBe('active')
+    })
+
     it('移动节点改变顺序', () => {
       const { store } = setupTrack()
       const nodes = store.getState().nodes
@@ -293,6 +338,42 @@ describe('LedgerStore', () => {
     })
   })
 
+  describe('删除路线与工程', () => {
+    it('删除路线后同工程剩余路线的 order 保持稠密并持久化', async () => {
+      const repo = new InMemoryRepo()
+      const store = new LedgerStore(repo)
+      store.createProject('滨江厂房改造')
+      const projectId = store.getState().selectedProjectId ?? ''
+      store.createTrack(projectId, '路线一')
+      store.createTrack(projectId, '路线二')
+      store.createTrack(projectId, '路线三')
+
+      const second = store.getState().tracks.filter((t) => t.projectId === projectId)[1]
+      store.deleteTrack(second?.id ?? '')
+      await store.flush()
+
+      const persisted = await repo.listTracks(projectId)
+      expect(persisted.map((t) => [t.name, t.order])).toEqual([
+        ['路线一', 0],
+        ['路线三', 1],
+      ])
+    })
+
+    it('删除当前工程后自动选中剩余的第一个工程', () => {
+      const store = new LedgerStore(new InMemoryRepo())
+      store.createProject('工程一')
+      store.createProject('工程二')
+
+      const firstId = store.getState().projects[0]?.id ?? ''
+      store.selectProject(firstId)
+      store.deleteProject(firstId)
+
+      const remaining = store.getState().projects
+      expect(remaining).toHaveLength(1)
+      expect(store.getState().selectedProjectId).toBe(remaining[0]?.id)
+    })
+  })
+
   describe('持久化', () => {
     it('创建的工程被写入仓储', async () => {
       const repo = new InMemoryRepo()
@@ -302,6 +383,35 @@ describe('LedgerStore', () => {
       await store.flush()
 
       expect(await repo.listProjects()).toHaveLength(1)
+    })
+
+    it('并发 flush 时写入保持调用顺序，慢写入不会覆盖后续修改', async () => {
+      // 第一次写入故意变慢，模拟 IndexedDB 事务尚未完成的情况。
+      class SlowFirstRepo extends InMemoryRepo {
+        private first = true
+
+        override async putProject(project: Project): Promise<void> {
+          if (this.first) {
+            this.first = false
+            await new Promise((resolve) => setTimeout(resolve, 30))
+          }
+          await super.putProject(project)
+        }
+      }
+
+      const repo = new SlowFirstRepo()
+      const store = new LedgerStore(repo)
+
+      store.createProject('工程一')
+      const projectId = store.getState().projects[0]?.id ?? ''
+
+      const first = store.flush()
+      store.renameProject(projectId, '工程二')
+      const second = store.flush()
+
+      await Promise.all([first, second])
+
+      expect((await repo.getProject(projectId))?.name).toBe('工程二')
     })
   })
 })

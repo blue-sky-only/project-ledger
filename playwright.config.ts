@@ -18,7 +18,8 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'npm run preview',
+    // 先构建再预览，确保端到端测试跑的是当前代码而非旧产物。
+    command: 'npm run build && npm run preview',
     port: 4173,
     reuseExistingServer: !process.env.CI,
   },
