@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Issue, Node, Todo } from '@/domain/types'
 
 export interface NodeDrawerProps {
@@ -56,6 +56,21 @@ export function NodeDrawer({
   const [todoTitle, setTodoTitle] = useState('')
   const [issueTitle, setIssueTitle] = useState('')
   const [error, setError] = useState<string | null>(null)
+
+  // 抽屉保持打开时切换到另一个节点，重置为当前节点的内容与表单状态。
+  // 只在节点变化时重置，避免覆盖用户正在输入的本地值。
+  useEffect(() => {
+    setTitle(node.title)
+    setOwner(node.owner ?? '')
+    setDueDate(node.dueDate ?? '')
+    setAddingTodo(false)
+    setAddingIssue(false)
+    setRollingBack(false)
+    setRollbackReasonText('')
+    setTodoTitle('')
+    setIssueTitle('')
+    setError(null)
+  }, [node.id])
 
   // 完成条件：全部代办已勾选完成，且全部问题已解决。
   const undoneTodos = todos.filter((t) => !t.done).length

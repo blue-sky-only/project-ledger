@@ -37,8 +37,25 @@ export function NodeChain({
 }: NodeChainProps) {
   const ordered = [...nodes].sort((a, b) => a.order - b.order)
 
+  /** 方向键在路线内移动节点焦点 */
+  function handleArrowKeys(event: React.KeyboardEvent<HTMLUListElement>) {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+
+    const buttons = Array.from(
+      event.currentTarget.querySelectorAll<HTMLButtonElement>('.node-block__title'),
+    )
+    const current = buttons.indexOf(document.activeElement as HTMLButtonElement)
+    if (current < 0) return
+
+    const next = event.key === 'ArrowRight' ? current + 1 : current - 1
+    if (next < 0 || next >= buttons.length) return
+
+    event.preventDefault()
+    buttons[next]?.focus()
+  }
+
   return (
-    <ul className="node-chain" role="list">
+    <ul className="node-chain" role="list" onKeyDown={handleArrowKeys}>
       {ordered.map((node, index) => {
         const nodeTodos = todos.filter((t) => t.nodeId === node.id)
         const nodeIssues = issues.filter((i) => i.nodeId === node.id)

@@ -9,6 +9,7 @@
   --paper-grid: #e9e2d2;
   --paper-panel: #fdfbf5;
   --paper-rail: #efe8d8;
+  --rail-active: #e3d9c2;
   --paper-sunken: #f4efe3;
   --rule: #cfc4ab;
   --rule-soft: #d8cfba;
@@ -16,17 +17,17 @@
   --ink: #3f3a30;
   --ink-text: #2c2a24;
   --ink-muted: #6b6455;
-  --ink-faint: #8a7f68;
-  --ink-ghost: #a49b88;
+  --ink-faint: #6f6553;
+  --ink-ghost: #756c5a;
 
   /* 状态色（语义性，仅此五个） */
-  --done: #5f8a58;
+  --done: #4a7044;
   --done-bg: #e6efe3;
-  --active: #b8860b;
+  --active: #8a6208;
   --active-bg: #fdf6e3;
   --recheck: #a5443f;
   --recheck-bg: #fbe9e9;
-  --pending: #a49b88;
+  --pending: #6f6757;
   --pending-bg: #f4efe3;
   --progress-track: #e7dfcd;
 

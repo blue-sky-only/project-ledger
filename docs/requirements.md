@@ -1,6 +1,6 @@
 # 工程项目推进台账 · 需求文档
 
-> 版本：v1.0（首版）
+> 版本：v1.1（首版 + 删除与顺序调整规则补充）
 > 状态：已确认，作为实现与验收的唯一业务真源
 > 配套文档：界面规范见 [`../DESIGN.md`](../DESIGN.md)，任务拆分见 [`../PLANS.md`](../PLANS.md)
 
@@ -244,11 +244,12 @@ recomputeStatuses(trackId, nodes) => Map<NodeId, { status, awaitingConfirm }>
 - 插入后重排 `order` 为稠密整数 `0..n-1`。
 - 新节点初始状态为 `pending`、`awaitingConfirm = false`。
 
-### 5.2 拖拽排序
+### 5.2 调整节点顺序
 
-- 仅 `pending` 节点可拖动，且只能在当前推进点之后的 `pending` 节点之间调整相对顺序。
-- `active`、`completed`、`recheck` 节点的位置锁定，拖拽时不可移动。
-- 拖拽后重排 `order` 并重算状态。
+- 仅 `pending` 节点可调整顺序，且只能在当前推进点之后的 `pending` 节点之间调整相对顺序。
+- `active`、`completed`、`recheck` 节点的位置锁定，不可移动。
+- 首版通过节点块上的移动手柄打开对话框选择落点，不实现拖拽手势。
+- 调整后重排 `order` 并重算状态。
 
 ### 5.3 删除节点
 

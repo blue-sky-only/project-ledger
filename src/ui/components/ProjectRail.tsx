@@ -27,6 +27,24 @@ export function ProjectRail({
   return (
     <nav className="project-rail" aria-label="工程列表">
       <h2 className="project-rail__title">工程</h2>
+
+      {/* 窄屏下项目栏收起，用下拉框切换工程 */}
+      <select
+        className="project-rail__select"
+        aria-label="选择工程"
+        value={selectedProjectId ?? ''}
+        onChange={(event) => {
+          if (event.target.value) onSelect(event.target.value)
+        }}
+      >
+        {projects.length === 0 ? <option value="">选择工程</option> : null}
+        {projects.map((project) => (
+          <option key={project.id} value={project.id}>
+            {project.name}
+          </option>
+        ))}
+      </select>
+
       <ul className="project-rail__list">
         {projects.map((project) => (
           <li key={project.id}>

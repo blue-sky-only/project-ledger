@@ -57,6 +57,21 @@ function progressFillOf(trackName: string): HTMLElement {
 }
 
 describe('路线泳道与进度条', () => {
+  it('方向键在路线内移动节点焦点', async () => {
+    const user = userEvent.setup()
+    await setupWithNodes(user)
+
+    const first = screen.getByRole('button', { name: '基础验收' })
+    const second = screen.getByRole('button', { name: '主体封顶' })
+
+    first.focus()
+    await user.keyboard('{ArrowRight}')
+    expect(second).toHaveFocus()
+
+    await user.keyboard('{ArrowLeft}')
+    expect(first).toHaveFocus()
+  })
+
   it('路线标题旁显示完成节点数与总数', async () => {
     const user = userEvent.setup()
     await setupWithNodes(user)

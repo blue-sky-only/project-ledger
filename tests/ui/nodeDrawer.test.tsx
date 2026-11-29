@@ -40,6 +40,27 @@ async function openDrawer(user: ReturnType<typeof userEvent.setup>, title: strin
 }
 
 describe('节点详情抽屉的操作区', () => {
+  it('切换节点时显示新节点内容，且不会把旧标题写回', async () => {
+    const user = userEvent.setup()
+    const harness = await setupWithNodes(user)
+
+    await openDrawer(user, '基础验收')
+
+    // 抽屉保持打开，直接点击另一个节点。
+    await user.click(screen.getByRole('button', { name: '主体封顶' }))
+    await waitFor(() => expect(screen.getByRole('dialog', { name: '主体封顶' })).toBeInTheDocument())
+
+    expect(screen.getByLabelText('节点标题')).toHaveValue('主体封顶')
+
+    // 失焦不应把上一个节点的标题写入新节点。
+    await user.tab()
+    expect(harness.getState().nodes.map((n) => n.title)).toEqual([
+      '基础验收',
+      '主体封顶',
+      '设备进场',
+    ])
+  })
+
   it('进行中的节点显示标记完成按钮', async () => {
     const user = userEvent.setup()
     await setupWithNodes(user)

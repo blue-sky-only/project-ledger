@@ -51,9 +51,13 @@
 }
 
 .project-rail__item--active {
-  background: #e3d9c2;
+  background: var(--rail-active);
   border-left-color: var(--ink);
   color: var(--ink-text);
+}
+
+.project-rail__select {
+  display: none;
 }
 
 .project-rail__create {
@@ -176,10 +180,15 @@
   padding: 6px 14px;
   font-size: 13px;
   color: var(--ink-text);
+  transition: background-color 100ms ease-out, border-color 100ms ease-out;
 }
 
 .button:hover:not(:disabled) {
   border-color: var(--ink-muted);
+}
+
+.button:active:not(:disabled) {
+  background: var(--paper-rail);
 }
 
 .button--primary {
@@ -191,6 +200,11 @@
 .button--primary:hover:not(:disabled) {
   background: #33301f;
   border-color: #33301f;
+}
+
+.button--primary:active:not(:disabled) {
+  background: var(--ink-text);
+  border-color: var(--ink-text);
 }
 
 .button:disabled {
@@ -320,6 +334,16 @@
   display: flex;
   flex-direction: column;
   z-index: 15;
+  animation: drawer-slide-in 200ms ease-out;
+}
+
+@keyframes drawer-slide-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
 }
 
 .drawer__head {
@@ -760,4 +784,76 @@
   display: flex;
   gap: 8px;
   justify-content: flex-end;
+}
+
+/* ---------- 响应式适配 ---------- */
+
+/* 900–1200px：项目栏收窄，抽屉变窄 */
+@media (min-width: 900px) and (max-width: 1199px) {
+  :root {
+    --rail-width: 160px;
+    --drawer-width: 340px;
+  }
+}
+
+/* < 900px：项目栏收起为顶部下拉选择，抽屉全宽覆盖 */
+@media (max-width: 899px) {
+  .app {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+
+  .project-rail {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-right: none;
+    border-bottom: 1px solid var(--rule);
+    overflow: visible;
+  }
+
+  .project-rail__title,
+  .project-rail__list {
+    display: none;
+  }
+
+  .project-rail__select {
+    display: block;
+    flex: 1 1 140px;
+    min-width: 0;
+    max-width: 260px;
+    background: var(--paper-panel);
+    border: 1px solid var(--rule);
+    border-radius: 2px;
+    padding: 6px 8px;
+    font-family: var(--font-body);
+    font-size: 13px;
+    color: var(--ink-text);
+  }
+
+  .project-rail__actions {
+    flex-direction: row;
+    margin-top: 0;
+  }
+
+  .project-rail__actions .button,
+  .project-rail__create {
+    white-space: nowrap;
+  }
+
+  .project-rail__create {
+    margin-top: 0;
+    margin-left: auto;
+  }
+
+  .lanes {
+    padding: 16px;
+  }
+
+  .drawer {
+    width: 100%;
+    border-left: none;
+  }
 }

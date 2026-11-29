@@ -79,6 +79,25 @@ async function fillField(page: import('@playwright/test').Page, label: string, v
   await page.getByLabel(label, { exact: true }).fill(value)
 }
 
+/** 建好一个含若干节点的工程与路线 */
+async function createProjectWithNodes(
+  page: import('@playwright/test').Page,
+  titles: readonly string[],
+) {
+  await clickButton(page, '新建第一个工程')
+  await fillField(page, '工程名称', '滨江厂房改造')
+  await clickButton(page, '创建工程')
+  await clickButton(page, '新建路线')
+  await fillField(page, '路线名称', '土建路线')
+  await clickButton(page, '创建路线')
+
+  for (const title of titles) {
+    await clickButton(page, '新建节点')
+    await fillField(page, '节点名称', title)
+    await clickButton(page, '创建节点')
+  }
+}
+
 test.describe('工程项目推进台账', () => {
   test.beforeEach(async ({ page }) => {
     await resetApp(page)
@@ -105,8 +124,14 @@ test.describe('工程项目推进台账', () => {
 
     await expect(page.getByText('0/3 完成')).toBeVisible()
 
-    // 完成第一个节点，推进点应移到第二个
+    // 加一项代办并勾选，验证「有代办时先清空才能完成」
     await clickButton(page, '基础验收')
+    await clickButton(page, '新增代办')
+    await fillField(page, '代办内容', '复核地基检测报告')
+    await clickButton(page, '添加代办')
+    await page.getByRole('checkbox', { name: '复核地基检测报告' }).check()
+
+    // 完成第一个节点，推进点应移到第二个
     await clickButton(page, '标记完成')
 
     await expect(page.getByText('1/3 完成')).toBeVisible()
@@ -145,6 +170,47 @@ test.describe('工程项目推进台账', () => {
     await expect(page.getByText('已回退')).toBeVisible()
     await expect(page.getByText('需重新确认')).toBeVisible()
     await expect(page.getByText(/该节点已退回/)).toBeVisible()
+  })
+
+  test('恢复链：回退后下游逐个确认完成', async ({ page }) => {
+    await clickButton(page, '新建第一个工程')
+    await fillField(page, '工程名称', '滨江厂房改造')
+    await clickButton(page, '创建工程')
+    await clickButton(page, '新建路线')
+    await fillField(page, '路线名称', '土建路线')
+    await clickButton(page, '创建路线')
+
+    for (const title of ['基础验收', '主体封顶', '设备进场']) {
+      await clickButton(page, '新建节点')
+      await fillField(page, '节点名称', title)
+      await clickButton(page, '创建节点')
+    }
+
+    // 完成前两个节点，第三个成为推进点
+    await clickButton(page, '基础验收')
+    await clickButton(page, '标记完成')
+    await clickButton(page, '主体封顶')
+    await clickButton(page, '标记完成')
+    await expect(page.getByText('2/3 完成')).toBeVisible()
+
+    // 回退第一个节点，下游全部转为需重新确认
+    await clickButton(page, '基础验收')
+    await clickButton(page, '回退此节点')
+    await fillField(page, '回退原因', '发现还有遗漏')
+    await clickButton(page, '确认回退')
+    await expect(page.getByText('需重新确认')).toHaveCount(2)
+
+    // 重新完成第一个节点后，第二个节点进入待确认
+    await clickButton(page, '标记完成')
+    await clickButton(page, '主体封顶')
+    await expect(page.getByText('该节点内容此前已确认，可直接完成。')).toBeVisible()
+    await clickButton(page, '确认完成')
+
+    // 链条继续推进到第三个节点，仍需逐个确认
+    await clickButton(page, '设备进场')
+    await expect(page.getByText('该节点内容此前已确认，可直接完成。')).toBeVisible()
+    await clickButton(page, '确认完成')
+    await expect(page.getByText('3/3 完成')).toBeVisible()
   })
 
   test('回退需要填写原因', async ({ page }) => {
@@ -189,6 +255,55 @@ test.describe('工程项目推进台账', () => {
 
     await expect(page.getByRole('button', { name: '滨江厂房改造' })).toBeVisible()
     await expect(page.getByRole('heading', { name: '土建路线' })).toBeVisible()
+  })
+
+  test('键盘：方向键移动节点焦点，Enter 打开、Esc 关闭抽屉', async ({ page }) => {
+    await createProjectWithNodes(page, ['基础验收', '主体封顶'])
+
+    await page.getByRole('button', { name: '基础验收', exact: true }).focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(page.getByRole('button', { name: '主体封顶', exact: true })).toBeFocused()
+
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('dialog', { name: '主体封顶' })).toBeVisible()
+
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: '主体封顶', exact: true })).toBeFocused()
+  })
+
+  test('动效：抽屉默认 200ms 滑入，减少动态效果时瞬时', async ({ page }) => {
+    await createProjectWithNodes(page, ['基础验收'])
+
+    await clickButton(page, '基础验收')
+    const normal = await page
+      .locator('.drawer')
+      .evaluate((element) => getComputedStyle(element).animationDuration)
+    expect(parseFloat(normal)).toBeCloseTo(0.2, 2)
+    await page.keyboard.press('Escape')
+
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await clickButton(page, '基础验收')
+    const reduced = await page
+      .locator('.drawer')
+      .evaluate((element) => getComputedStyle(element).animationDuration)
+    expect(parseFloat(reduced)).toBeLessThan(0.01)
+  })
+
+  test('窄屏：项目栏收起为下拉选择且页面不横向溢出', async ({ page }) => {
+    await createProjectWithNodes(page, ['基础验收', '主体封顶'])
+
+    for (const width of [800, 375]) {
+      await page.setViewportSize({ width, height: 667 })
+
+      await expect(page.getByLabel('选择工程')).toBeVisible()
+      await expect(page.locator('.project-rail__list')).toBeHidden()
+
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      )
+      expect(overflow).toBeLessThanOrEqual(1)
+    }
   })
 
   test('界面全部为中文且无控制台错误', async ({ page }) => {

@@ -81,6 +81,25 @@ describe('应用外壳', () => {
     expect(screen.getByText('这条路线还没有节点')).toBeInTheDocument()
   })
 
+  it('工程下拉选择可切换工程', async () => {
+    const user = userEvent.setup()
+    const harness = createTestHarness()
+    render(<App harness={harness} />)
+
+    await user.click(screen.getByRole('button', { name: '新建第一个工程' }))
+    await user.type(screen.getByLabelText('工程名称'), '工程一')
+    await user.click(screen.getByRole('button', { name: '创建工程' }))
+
+    await user.click(screen.getByRole('button', { name: '新建工程' }))
+    await user.type(screen.getByLabelText('工程名称'), '工程二')
+    await user.click(screen.getByRole('button', { name: '创建工程' }))
+
+    const firstId = harness.getState().projects[0]?.id ?? ''
+    await user.selectOptions(screen.getByLabelText('选择工程'), firstId)
+
+    expect(harness.getState().selectedProjectId).toBe(firstId)
+  })
+
   it('切换工程后泳道区内容随之切换', async () => {
     const user = userEvent.setup()
     const harness = createTestHarness()
