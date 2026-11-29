@@ -1,5 +1,6 @@
 import type { Issue, Node, Todo, Track } from '@/domain/types'
 import { NodeChain } from './NodeChain'
+import { TrackProgressBar } from './TrackProgressBar'
 
 export interface TrackLanesProps {
   projectName: string
@@ -8,6 +9,8 @@ export interface TrackLanesProps {
   todos: readonly Todo[]
   issues: readonly Issue[]
   selectedNodeId: string | null
+  /** 当前日期，格式 YYYY-MM-DD，用于逾期判定 */
+  today: string
   onCreateTrack: () => void
   onCreateNode: (trackId: string) => void
   onRenameTrack: (trackId: string) => void
@@ -28,6 +31,7 @@ export function TrackLanes({
   todos,
   issues,
   selectedNodeId,
+  today,
   onCreateTrack,
   onCreateNode,
   onRenameTrack,
@@ -51,7 +55,6 @@ export function TrackLanes({
           <section key={track.id} className="track" aria-label={track.name}>
             <div className="track__head">
               <h2 className="track__title">{track.name}</h2>
-              <span className="track__count">{trackNodes.length} 个节点</span>
               <div className="track__actions">
                 <button
                   type="button"
@@ -84,14 +87,18 @@ export function TrackLanes({
                 </p>
               </div>
             ) : (
-              <NodeChain
-                nodes={trackNodes}
-                todos={todos}
-                issues={issues}
-                selectedNodeId={selectedNodeId}
-                onSelect={onSelectNode}
-                onMoveRequest={onMoveRequest}
-              />
+              <>
+                <NodeChain
+                  nodes={trackNodes}
+                  todos={todos}
+                  issues={issues}
+                  selectedNodeId={selectedNodeId}
+                  today={today}
+                  onSelect={onSelectNode}
+                  onMoveRequest={onMoveRequest}
+                />
+                <TrackProgressBar nodes={trackNodes} />
+              </>
             )}
           </section>
         )

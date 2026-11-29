@@ -247,6 +247,7 @@ export function App({ harness }: AppProps = {}) {
         todos={state.todos}
         issues={state.issues}
         selectedNodeId={state.selectedNodeId}
+        today={today()}
         onCreateTrack={() => setFormLevel('track')}
         onCreateNode={(trackId) => {
           setNodeTrackId(trackId)
@@ -360,3 +361,11 @@ export function App({ harness }: AppProps = {}) {
 
 /** 运行时使用的默认 store，绑定本地 IndexedDB */
 const defaultStore = new LedgerStore(new LedgerRepo(db))
+
+/** 当前日期，格式 YYYY-MM-DD（本地日历日） */
+function today(): string {
+  const now = new Date()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+  return `${now.getFullYear()}-${month}-${day}`
+}

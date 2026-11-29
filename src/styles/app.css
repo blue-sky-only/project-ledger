@@ -555,6 +555,79 @@
   gap: 6px;
 }
 
+/* ---------- 路线进度条 ---------- */
+
+.track__progress-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.track__progress {
+  position: relative;
+  flex: 1;
+  height: 5px;
+  background: var(--progress-track);
+  border: 1px solid var(--rule);
+  min-width: 120px;
+}
+
+.track__progress i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: var(--ink);
+  display: block;
+}
+
+.track__progress i::after {
+  content: '';
+  position: absolute;
+  right: -1px;
+  top: -2px;
+  width: 3px;
+  height: 7px;
+  background: var(--ink);
+}
+
+.track__progress--recheck i {
+  background: var(--recheck);
+}
+
+.track__progress--recheck i::after {
+  background: var(--recheck);
+}
+
+.track__progress-label {
+  font-family: var(--font-data);
+  font-size: 12px;
+  color: var(--ink-faint);
+}
+
+.track__recheck-flag {
+  font-size: 12px;
+  color: var(--recheck);
+}
+
+/* ---------- 逾期标记 ---------- */
+
+.node-block__overdue-dot {
+  width: 6px;
+  height: 6px;
+  background: var(--recheck);
+  flex: none;
+}
+
+.node-block__overdue {
+  display: block;
+  font-family: var(--font-data);
+  font-size: 10px;
+  color: var(--recheck);
+  padding-top: 2px;
+}
+
 /* ---------- 路线骨架（后续节点完善） ---------- */
 
 .track {

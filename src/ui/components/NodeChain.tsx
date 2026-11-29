@@ -1,11 +1,14 @@
 import type { Issue, Node, Todo } from '@/domain/types'
 import { canDragNode } from '@/domain/structure'
+import { isOverdue, overdueDays } from '@/domain/progress'
 
 export interface NodeChainProps {
   nodes: readonly Node[]
   todos: readonly Todo[]
   issues: readonly Issue[]
   selectedNodeId: string | null
+  /** 当前日期，格式 YYYY-MM-DD，用于逾期判定 */
+  today: string
   onSelect: (nodeId: string) => void
   onMoveRequest: (nodeId: string) => void
 }
@@ -28,6 +31,7 @@ export function NodeChain({
   todos,
   issues,
   selectedNodeId,
+  today,
   onSelect,
   onMoveRequest,
 }: NodeChainProps) {
@@ -42,6 +46,8 @@ export function NodeChain({
         const openIssues = nodeIssues.filter((i) => i.status === 'open').length
         const draggable = canDragNode(node)
         const statusText = STATUS_LABEL[node.status]
+        const overdue = isOverdue(node, today)
+        const lateDays = overdueDays(node, today)
 
         return (
           <li key={node.id} className="node-chain__item">
@@ -59,6 +65,7 @@ export function NodeChain({
                 node.id === selectedNodeId ? ' node-block--selected' : ''
               }`}
             >
+              {overdue ? <i className="node-block__overdue-dot" aria-hidden="true" /> : null}
               <button
                 type="button"
                 className="node-block__title"
@@ -95,6 +102,10 @@ export function NodeChain({
                 </button>
               ) : null}
             </div>
+
+            {overdue ? (
+              <span className="node-block__overdue">已逾期 {lateDays} 天</span>
+            ) : null}
           </li>
         )
       })}
