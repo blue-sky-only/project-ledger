@@ -17,7 +17,7 @@
   },
   "keywords": ["工程管理", "看板", "工作流", "本地优先"],
   "author": "blue-sky-only",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "type": "module",
   "dependencies": {
     "dexie": "^4.4.7",
