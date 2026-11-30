@@ -1,36 +1,10 @@
 /*
- * 全局样式与设计令牌。
- * 令牌定义严格对应 DESIGN.md 第 2 节「设计令牌」，修改前先更新该文档。
+ * 全局基础样式与与主题无关的令牌。
+ * 颜色令牌定义在 `src/styles/themes.css`，按主题分组；
+ * 令牌清单严格对应 DESIGN.md 第 2 节「设计令牌」，修改前先更新该文档。
  */
 
 :root {
-  /* 纸面与墨色（结构性） */
-  --paper: #f6f2e8;
-  --paper-grid: #e9e2d2;
-  --paper-panel: #fdfbf5;
-  --paper-rail: #efe8d8;
-  --rail-active: #e3d9c2;
-  --paper-sunken: #f4efe3;
-  --rule: #cfc4ab;
-  --rule-soft: #d8cfba;
-  --rule-faint: #e0d7c2;
-  --ink: #3f3a30;
-  --ink-text: #2c2a24;
-  --ink-muted: #6b6455;
-  --ink-faint: #6f6553;
-  --ink-ghost: #756c5a;
-
-  /* 状态色（语义性，仅此五个） */
-  --done: #4a7044;
-  --done-bg: #e6efe3;
-  --active: #8a6208;
-  --active-bg: #fdf6e3;
-  --recheck: #a5443f;
-  --recheck-bg: #fbe9e9;
-  --pending: #6f6757;
-  --pending-bg: #f4efe3;
-  --progress-track: #e7dfcd;
-
   /* 字体 */
   --font-title: "Songti SC", "STSong", Georgia, serif;
   --font-body: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;

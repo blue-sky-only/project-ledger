@@ -7,7 +7,20 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <meta name="theme-color" content="#3f3a30" />
+    <meta name="theme-color" content="#f6f2e8" />
+    <!--
+      首屏主题还原：在样式加载前按上次选择的主题设置根元素属性，
+      避免刷新时先闪一下默认纸色。脚本只搬运一个已解析的主题标识，
+      不重复任何配色值；权威值仍在应用启动后从 IndexedDB 读取。
+    -->
+    <script>
+      try {
+        var saved = localStorage.getItem('ledger-theme')
+        if (saved) document.documentElement.setAttribute('data-theme', saved)
+      } catch (error) {
+        /* 隐私模式下 localStorage 不可用时忽略，使用默认主题 */
+      }
+    </script>
     <title>工程项目推进台账</title>
   </head>
   <body>

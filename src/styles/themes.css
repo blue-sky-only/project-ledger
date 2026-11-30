@@ -1,0 +1,207 @@
+/*
+ * 主题配色。
+ *
+ * 每套主题定义同一组颜色令牌，只换颜色、不换字体与尺寸，
+ * 保证「工程台账纸」的视觉骨架在各主题下一致。
+ * 令牌清单与取值见 DESIGN.md 第 2 节「设计令牌」，修改前先更新该文档。
+ * 对比度由 tests/ui/theme.test.ts 自动核算守护。
+ */
+
+/* 宣纸：默认主题，与首版配色一致 */
+:root,
+[data-theme='xuanzhi'] {
+  color-scheme: light;
+  --paper: #f6f2e8;
+  --paper-grid: #e9e2d2;
+  --paper-panel: #fdfbf5;
+  --paper-rail: #efe8d8;
+  --rail-active: #e3d9c2;
+  --paper-sunken: #f4efe3;
+  --rule: #cfc4ab;
+  --rule-soft: #d8cfba;
+  --rule-faint: #e0d7c2;
+  --ink: #3f3a30;
+  --ink-strong: #33301f;
+  --ink-text: #2c2a24;
+  --ink-muted: #6b6455;
+  --ink-faint: #6f6553;
+  --ink-ghost: #756c5a;
+  --done: #4a7044;
+  --done-bg: #e6efe3;
+  --active: #8a6208;
+  --active-bg: #fdf6e3;
+  --recheck: #a5443f;
+  --recheck-bg: #fbe9e9;
+  --recheck-strong: #8f3a36;
+  --pending: #6f6757;
+  --pending-bg: #f4efe3;
+  --progress-track: #e7dfcd;
+  --active-glow: rgba(184, 134, 11, 0.18);
+  --shadow-color: rgba(60, 50, 30, 0.14);
+  --overlay-color: rgba(60, 52, 34, 0.08);
+}
+
+/* 竹青：青瓷绿调，长时间阅读更放松 */
+[data-theme='zhuqing'] {
+  color-scheme: light;
+  --paper: #eef1e6;
+  --paper-grid: #e3e9d8;
+  --paper-panel: #f7f9f0;
+  --paper-rail: #e6ecdb;
+  --rail-active: #d8e2c9;
+  --paper-sunken: #e9edde;
+  --rule: #bcc6ab;
+  --rule-soft: #c6cfb7;
+  --rule-faint: #d0d8c2;
+  --ink: #2f3a2c;
+  --ink-strong: #26301f;
+  --ink-text: #232b21;
+  --ink-muted: #58614f;
+  --ink-faint: #5d6653;
+  --ink-ghost: #636b5c;
+  --done: #3f6b3a;
+  --done-bg: #e3ecdc;
+  --active: #85600c;
+  --active-bg: #f6f2dd;
+  --recheck: #9c4437;
+  --recheck-bg: #f6e6e2;
+  --recheck-strong: #86382d;
+  --pending: #5a6053;
+  --pending-bg: #e9edde;
+  --progress-track: #dee5d2;
+  --active-glow: rgba(133, 96, 12, 0.2);
+  --shadow-color: rgba(38, 48, 31, 0.16);
+  --overlay-color: rgba(38, 48, 31, 0.1);
+}
+
+/* 青灰：冷灰蓝调，近似蓝黑复写纸 */
+[data-theme='qinghui'] {
+  color-scheme: light;
+  --paper: #eef0f2;
+  --paper-grid: #e3e6e9;
+  --paper-panel: #f7f8fa;
+  --paper-rail: #e7eaed;
+  --rail-active: #d8dde2;
+  --paper-sunken: #ebedf0;
+  --rule: #b9c1c9;
+  --rule-soft: #c3cad1;
+  --rule-faint: #cdd3d9;
+  --ink: #2b333d;
+  --ink-strong: #242b33;
+  --ink-text: #21272e;
+  --ink-muted: #515c67;
+  --ink-faint: #56616c;
+  --ink-ghost: #5c6671;
+  --done: #3b6a4f;
+  --done-bg: #e0eae4;
+  --active: #855c10;
+  --active-bg: #f4f1e0;
+  --recheck: #9a3f3f;
+  --recheck-bg: #f5e5e5;
+  --recheck-strong: #843535;
+  --pending: #566069;
+  --pending-bg: #ebedf0;
+  --progress-track: #dfe3e7;
+  --active-glow: rgba(133, 92, 16, 0.2);
+  --shadow-color: rgba(33, 39, 46, 0.18);
+  --overlay-color: rgba(33, 39, 46, 0.12);
+}
+
+/* 朱印：暖赭红调，印章色更浓 */
+[data-theme='zhuyin'] {
+  color-scheme: light;
+  --paper: #f7ece2;
+  --paper-grid: #eddfd0;
+  --paper-panel: #fdf5ee;
+  --paper-rail: #f0e3d5;
+  --rail-active: #e5d1bd;
+  --paper-sunken: #f4e7da;
+  --rule: #d3bba4;
+  --rule-soft: #dcc8b4;
+  --rule-faint: #e3d2c0;
+  --ink: #453126;
+  --ink-strong: #3a2820;
+  --ink-text: #33241b;
+  --ink-muted: #6d564a;
+  --ink-faint: #71584a;
+  --ink-ghost: #745e51;
+  --done: #4c6b3f;
+  --done-bg: #eaeade;
+  --active: #8a5c0c;
+  --active-bg: #f9efd8;
+  --recheck: #a83f31;
+  --recheck-bg: #f9e3dc;
+  --recheck-strong: #8f3327;
+  --pending: #6d5a4e;
+  --pending-bg: #f4e7da;
+  --progress-track: #ecdfd0;
+  --active-glow: rgba(138, 92, 12, 0.2);
+  --shadow-color: rgba(58, 40, 32, 0.16);
+  --overlay-color: rgba(58, 40, 32, 0.1);
+}
+
+/* 藕荷：灰紫调，宣纸泛藕色 */
+[data-theme='ouhe'] {
+  color-scheme: light;
+  --paper: #f2ecf0;
+  --paper-grid: #e8dfe6;
+  --paper-panel: #f9f4f8;
+  --paper-rail: #ece3eb;
+  --rail-active: #ded0dc;
+  --paper-sunken: #efe7ed;
+  --rule: #c9b8c5;
+  --rule-soft: #d2c3ce;
+  --rule-faint: #dbced7;
+  --ink: #3d3340;
+  --ink-strong: #352c39;
+  --ink-text: #2c2530;
+  --ink-muted: #63566a;
+  --ink-faint: #675a6e;
+  --ink-ghost: #6d6073;
+  --done: #4a6a48;
+  --done-bg: #e5ece2;
+  --active: #855f14;
+  --active-bg: #f7f0dd;
+  --recheck: #a14446;
+  --recheck-bg: #f8e4e6;
+  --recheck-strong: #8a383b;
+  --pending: #635a67;
+  --pending-bg: #efe7ed;
+  --progress-track: #e5dbe4;
+  --active-glow: rgba(133, 95, 20, 0.2);
+  --shadow-color: rgba(53, 44, 57, 0.16);
+  --overlay-color: rgba(53, 44, 57, 0.1);
+}
+
+/* 夜墨：深色纸面，暗光环境使用 */
+[data-theme='yemo'] {
+  color-scheme: dark;
+  --paper: #1b1f24;
+  --paper-grid: #232931;
+  --paper-panel: #232931;
+  --paper-rail: #20262d;
+  --rail-active: #2f373f;
+  --paper-sunken: #20262d;
+  --rule: #3b444e;
+  --rule-soft: #333b44;
+  --rule-faint: #2c333b;
+  --ink: #d8dee6;
+  --ink-strong: #eaeff4;
+  --ink-text: #dfe4ea;
+  --ink-muted: #9aa4b0;
+  --ink-faint: #97a1ad;
+  --ink-ghost: #8a949f;
+  --done: #7fb37a;
+  --done-bg: #243029;
+  --active: #d9a83c;
+  --active-bg: #332e1c;
+  --recheck: #e08a80;
+  --recheck-bg: #372522;
+  --recheck-strong: #eb9c92;
+  --pending: #8b939d;
+  --pending-bg: #20262d;
+  --progress-track: #2c333b;
+  --active-glow: rgba(217, 168, 60, 0.28);
+  --shadow-color: rgba(0, 0, 0, 0.55);
+  --overlay-color: rgba(0, 0, 0, 0.45);
+}

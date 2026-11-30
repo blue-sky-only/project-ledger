@@ -155,7 +155,7 @@
   max-width: 260px;
   background: var(--paper-panel);
   border: 1px solid var(--rule);
-  box-shadow: 0 8px 24px rgba(60, 50, 30, 0.14);
+  box-shadow: 0 8px 24px var(--shadow-color);
   padding: 8px;
   display: flex;
   flex-direction: column;
@@ -208,7 +208,7 @@
   max-width: 480px;
   background: var(--paper-panel);
   border: 1px solid var(--rule);
-  box-shadow: 0 8px 24px rgba(60, 50, 30, 0.14);
+  box-shadow: 0 8px 24px var(--shadow-color);
   padding: 8px 12px;
   font-size: 13px;
   color: var(--ink-text);
@@ -373,8 +373,8 @@
 }
 
 .button--primary:hover:not(:disabled) {
-  background: #33301f;
-  border-color: #33301f;
+  background: var(--ink-strong);
+  border-color: var(--ink-strong);
 }
 
 .button--primary:active:not(:disabled) {
@@ -435,7 +435,7 @@
   background: var(--active-bg);
   border-color: var(--active);
   color: var(--active);
-  box-shadow: 0 0 0 2px rgba(184, 134, 11, 0.18);
+  box-shadow: 0 0 0 2px var(--active-glow);
 }
 
 .node-block--completed {
@@ -505,7 +505,7 @@
   height: 100vh;
   background: var(--paper-panel);
   border-left: 1px solid var(--rule);
-  box-shadow: 0 8px 24px rgba(60, 50, 30, 0.14);
+  box-shadow: 0 8px 24px var(--shadow-color);
   display: flex;
   flex-direction: column;
   z-index: 15;
@@ -939,8 +939,8 @@
 }
 
 .button--danger:hover:not(:disabled) {
-  background: #8f3a36;
-  border-color: #8f3a36;
+  background: var(--recheck-strong);
+  border-color: var(--recheck-strong);
 }
 
 /* ---------- 浮层与确认框 ---------- */
@@ -967,7 +967,7 @@
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgba(60, 52, 34, 0.08);
+  background: var(--overlay-color);
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -980,7 +980,7 @@
   background: var(--paper-panel);
   border: 1px solid var(--rule);
   padding: 16px;
-  box-shadow: 0 8px 24px rgba(60, 50, 30, 0.14);
+  box-shadow: 0 8px 24px var(--shadow-color);
 }
 
 .confirm {
@@ -992,7 +992,7 @@
   background: var(--paper-panel);
   border: 1px solid var(--rule);
   padding: 20px;
-  box-shadow: 0 8px 24px rgba(60, 50, 30, 0.14);
+  box-shadow: 0 8px 24px var(--shadow-color);
   z-index: 20;
 }
 
