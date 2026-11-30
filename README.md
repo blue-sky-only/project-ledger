@@ -43,7 +43,9 @@
 
 齿轮面板顶部的「外观」分区提供宣纸、竹青、青灰、朱印、藕荷、夜墨六套主题，并可选择跟随系统外观。主题只换纸墨配色，横格纸、衬线标题与信息密度保持不变；状态色语义在各主题间一致。
 
-![外观分区](docs/screenshots/07-theme-picker.png)
+| 外观分区 | 夜墨主题 |
+| --- | --- |
+| ![外观分区](docs/screenshots/07-theme-picker.png) | ![夜墨主题](docs/screenshots/08-theme-dark.png) |
 
 ### 窄屏也能用
 
