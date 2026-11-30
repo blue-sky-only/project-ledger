@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import type { Project } from '@/domain/types'
+import type { ThemePreference } from '@/domain/theme'
 import { GearPanel } from './GearPanel'
 import { ProjectMenu } from './ProjectMenu'
 import { RailMenu, type RailMenuAnchor } from './RailMenu'
@@ -26,6 +27,10 @@ export interface ProjectRailProps {
   onSelectDirectory: () => void
   onReauthorizeDirectory: () => void
   onImportDirectory: () => void
+  /** 当前的主题偏好 */
+  themePreference: ThemePreference
+  /** 切换主题偏好 */
+  onChangeTheme: (preference: ThemePreference) => void
 }
 
 /**
@@ -51,6 +56,8 @@ export function ProjectRail({
   onSelectDirectory,
   onReauthorizeDirectory,
   onImportDirectory,
+  themePreference,
+  onChangeTheme,
 }: ProjectRailProps) {
   /** 当前展开的工程菜单 */
   const [menu, setMenu] = useState<{ projectId: string; anchor: RailMenuAnchor } | null>(null)
@@ -163,7 +170,7 @@ export function ProjectRail({
         <button
           type="button"
           className="project-rail__gear"
-          aria-label="数据与目录设置"
+          aria-label="设置"
           aria-haspopup="menu"
           aria-expanded={gearOpen}
           ref={gearRef}
@@ -180,10 +187,12 @@ export function ProjectRail({
         <RailMenu
           anchor={{ kind: 'element', element: gearRef.current }}
           placement="right"
-          label="数据与目录"
+          label="设置"
           onClose={() => setGearOpen(false)}
         >
           <GearPanel
+            themePreference={themePreference}
+            onChangeTheme={onChangeTheme}
             directorySupported={directorySupported}
             directoryName={directoryName}
             directoryPermission={directoryPermission}

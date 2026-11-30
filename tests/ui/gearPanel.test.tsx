@@ -23,7 +23,7 @@ function makePort(overrides: Partial<DirectoryPort> = {}): DirectoryPort {
 
 /** 打开齿轮面板 */
 async function openGearPanel(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: '数据与目录设置' }))
+  await user.click(screen.getByRole('button', { name: '设置' }))
 }
 
 describe('齿轮面板', () => {
@@ -33,7 +33,7 @@ describe('齿轮面板', () => {
 
     await openGearPanel(user)
 
-    expect(screen.getByRole('menu', { name: '数据与目录' })).toBeInTheDocument()
+    expect(screen.getByRole('menu', { name: '设置' })).toBeInTheDocument()
     expect(screen.getByText('项目目录：未设置')).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: '导出备份' })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: '导入备份' })).toBeInTheDocument()
@@ -47,7 +47,7 @@ describe('齿轮面板', () => {
     await openGearPanel(user)
     await openGearPanel(user)
 
-    expect(screen.queryByRole('menu', { name: '数据与目录' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('menu', { name: '设置' })).not.toBeInTheDocument()
   })
 
   it('点击面板外部关闭面板', async () => {
@@ -57,7 +57,7 @@ describe('齿轮面板', () => {
     await openGearPanel(user)
     await user.click(screen.getByRole('button', { name: '新建工程' }))
 
-    expect(screen.queryByRole('menu', { name: '数据与目录' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('menu', { name: '设置' })).not.toBeInTheDocument()
   })
 
   it('面板内不设关闭叉号', async () => {

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ESC_PRIORITY, useEscapeClose } from '@/ui/escape'
 
@@ -21,6 +21,9 @@ export interface RailMenuProps {
 
 /** 浮层与视口边缘的最小间距 */
 const MARGIN = 8
+
+/** 面板内可聚焦的菜单项：普通菜单项与单选项都参与键盘导航 */
+const FOCUSABLE_SELECTOR = '[role="menuitem"], [role="menuitemradio"]'
 
 /**
  * 侧栏浮层容器。
@@ -45,7 +48,7 @@ export function RailMenu({ anchor, placement, label, onClose, children }: RailMe
   useEscapeClose(onClose, ESC_PRIORITY.menu)
 
   // 按锚点定位，并收进视口
-  useLayoutEffect(() => {
+  const place = useCallback(() => {
     const panel = panelRef.current
     if (!panel) return
 
@@ -77,9 +80,19 @@ export function RailMenu({ anchor, placement, label, onClose, children }: RailMe
     })
   }, [anchor, placement])
 
-  // 打开后焦点移入第一个菜单项
+  useLayoutEffect(() => {
+    place()
+  }, [place])
+
+  // 视口尺寸变化后重新定位，避免面板停留在旧位置而溢出屏幕
   useEffect(() => {
-    const first = panelRef.current?.querySelector<HTMLElement>('[role="menuitem"]')
+    window.addEventListener('resize', place)
+    return () => window.removeEventListener('resize', place)
+  }, [place])
+
+  // 打开后焦点移入第一个可聚焦项
+  useEffect(() => {
+    const first = panelRef.current?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR)
     first?.focus()
   }, [])
 
@@ -105,7 +118,7 @@ export function RailMenu({ anchor, placement, label, onClose, children }: RailMe
   function handleKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
     const items = [
-      ...(panelRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []),
+      ...(panelRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR) ?? []),
     ]
     if (items.length === 0) return
 

@@ -4,6 +4,7 @@ import { db } from '@/data/db'
 import type { DirectoryHandleLike } from '@/data/directory'
 import { nativeDirectoryPort, type DirectoryPort } from '@/data/directoryPort'
 import { parseProjectFolder } from '@/data/folderImport'
+import { useTheme } from './useTheme'
 import { LedgerRepo } from '@/data/repo'
 import { useDirectorySync } from './useDirectorySync'
 import type { DirectorySyncStatus } from './directorySync'
@@ -60,12 +61,16 @@ export function App({ harness, directory = nativeDirectoryPort }: AppProps = {})
   const [directoryEpoch, setDirectoryEpoch] = useState(0)
   /** 从项目目录导入时待绑定的根目录 */
   const [importRoot, setImportRoot] = useState<DirectoryHandleLike | null>(null)
+
   /** 打开抽屉前的触发元素，抽屉关闭后焦点回到这里 */
   const lastTriggerRef = useRef<HTMLElement | null>(null)
   const backupInputRef = useRef<HTMLInputElement | null>(null)
   const folderInputRef = useRef<HTMLInputElement | null>(null)
 
   const directorySupported = directory.supported()
+
+  /** 主题偏好与切换 */
+  const { preference: themePreference, changeTheme: handleChangeTheme } = useTheme()
 
   /** 记录普通操作提示 */
   const setDataMessage = useCallback((text: string | null) => {
@@ -609,6 +614,8 @@ export function App({ harness, directory = nativeDirectoryPort }: AppProps = {})
         onImportDirectory={() => {
           void handleImportDirectory()
         }}
+        themePreference={themePreference}
+        onChangeTheme={handleChangeTheme}
       />
 
       <main className="lanes">{renderContent()}</main>

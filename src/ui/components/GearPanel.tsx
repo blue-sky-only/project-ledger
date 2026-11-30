@@ -1,4 +1,11 @@
+import type { ThemePreference } from '@/domain/theme'
+import { ThemePicker } from './ThemePicker'
+
 export interface GearPanelProps {
+  /** 当前的主题偏好 */
+  themePreference: ThemePreference
+  /** 切换主题偏好 */
+  onChangeTheme: (preference: ThemePreference) => void
   /** 浏览器是否支持项目目录 */
   directorySupported: boolean
   /** 当前绑定的项目根目录名 */
@@ -22,10 +29,12 @@ export interface GearPanelProps {
 /**
  * 齿轮浮层面板。
  *
- * 承载数据与目录相关的低频操作：项目目录的绑定与导入、备份的导出与导入。
+ * 承载外观与数据目录相关的低频操作：主题切换、项目目录的绑定与导入、备份的导出与导入。
  * 面板不设关闭按钮，由齿轮按钮或点击外部关闭。
  */
 export function GearPanel({
+  themePreference,
+  onChangeTheme,
   directorySupported,
   directoryName,
   directoryPermission,
@@ -38,6 +47,10 @@ export function GearPanel({
 }: GearPanelProps) {
   return (
     <>
+      <ThemePicker preference={themePreference} onChange={onChangeTheme} />
+
+      <div className="rail-menu__separator" role="none" />
+
       <p className="rail-menu__status">
         {directorySupported
           ? `项目目录：${directoryName || '未设置'}`

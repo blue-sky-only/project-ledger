@@ -153,6 +153,9 @@
   z-index: 30;
   min-width: 180px;
   max-width: 260px;
+  /* 面板内容变多时在视口内滚动，不超出屏幕 */
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
   background: var(--paper-panel);
   border: 1px solid var(--rule);
   box-shadow: 0 8px 24px var(--shadow-color);
@@ -192,6 +195,66 @@
   height: 1px;
   background: var(--rule-faint);
   margin: 4px 0;
+}
+
+/* ---------- 外观分区 ---------- */
+
+.theme-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.theme-list .rail-menu__status {
+  padding: 4px 8px 2px;
+}
+
+.theme-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: none;
+  padding: 6px 8px;
+  font-size: 13px;
+  color: var(--ink-text);
+}
+
+.theme-option:hover {
+  background: var(--paper-rail);
+}
+
+/* 选中标记列固定宽度，保证各选项文字左对齐 */
+.theme-option__mark {
+  flex: 0 0 10px;
+  font-size: 11px;
+  line-height: 1;
+  color: var(--ink-muted);
+}
+
+.theme-option__name {
+  flex: 1 1 auto;
+}
+
+/* 色板借用目标主题的属性渲染，切换前即可预览真实纸色 */
+.theme-chip {
+  position: relative;
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+}
+
+.theme-chip__seal {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: 6px;
+  height: 6px;
+  background: var(--recheck);
 }
 
 /* ---------- 提示浮层 ---------- */

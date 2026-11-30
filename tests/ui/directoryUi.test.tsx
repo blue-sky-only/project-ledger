@@ -62,14 +62,14 @@ function makePort(overrides: Partial<DirectoryPort> = {}): DirectoryPort {
   }
 }
 
-/** 打开齿轮数据与目录面板 */
+/** 打开齿轮设置面板 */
 async function openGearPanel(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: '数据与目录设置' }))
+  await user.click(screen.getByRole('button', { name: '设置' }))
 }
 
 /** 确保齿轮面板处于展开状态 */
 async function ensureGearPanel(user: ReturnType<typeof userEvent.setup>) {
-  if (!screen.queryByRole('menu', { name: '数据与目录' })) {
+  if (!screen.queryByRole('menu', { name: '设置' })) {
     await openGearPanel(user)
   }
 }

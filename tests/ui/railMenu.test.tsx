@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { RailMenu } from '@/ui/components/RailMenu'
@@ -103,5 +103,37 @@ describe('通用浮层', () => {
 
     await user.keyboard('{ArrowUp}')
     expect(screen.getByRole('menuitem', { name: '第二项' })).toHaveFocus()
+  })
+
+  it('视口尺寸变化后重新定位，不溢出屏幕', async () => {
+    // jsdom 没有真实布局，手动给出锚点位置与面板高度
+    const anchorRect = {
+      top: 700,
+      bottom: 720,
+      left: 0,
+      right: 40,
+      width: 40,
+      height: 20,
+      x: 0,
+      y: 700,
+      toJSON: () => ({}),
+    }
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(anchorRect)
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(300)
+
+    render(<ElementMenu onClose={() => {}} />)
+
+    const panel = screen.getByRole('menu', { name: '元素菜单' })
+    // 面板贴锚点向上生长，初始位置为 720 - 300 = 420
+    expect(panel.style.top).toBe('420px')
+
+    // 视口缩小后面板必须重新收进屏幕
+    Object.defineProperty(window, 'innerHeight', {
+      configurable: true,
+      value: 300,
+    })
+    window.dispatchEvent(new Event('resize'))
+
+    await waitFor(() => expect(panel.style.top).toBe('8px'))
   })
 })

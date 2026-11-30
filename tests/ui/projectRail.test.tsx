@@ -9,7 +9,7 @@ describe('工程栏布局', () => {
     render(<App harness={createTestHarness()} />)
 
     expect(screen.getByRole('button', { name: '新建工程' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '数据与目录设置' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '设置' })).toBeInTheDocument()
   })
 
   it('工程列表是独立滚动容器', () => {

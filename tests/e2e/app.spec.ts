@@ -77,9 +77,9 @@ async function clickButton(page: import('@playwright/test').Page, name: string) 
   await page.getByRole('button', { name, exact: true }).click()
 }
 
-/** 打开齿轮数据与目录面板 */
+/** 打开齿轮设置面板 */
 async function openGearPanel(page: import('@playwright/test').Page) {
-  await page.getByRole('button', { name: '数据与目录设置', exact: true }).click()
+  await page.getByRole('button', { name: '设置', exact: true }).click()
 }
 
 /** 填写表单字段 */
@@ -450,7 +450,7 @@ test.describe('工程项目推进台账', () => {
     // 列表可滚动到底部，底部固定条仍在视口内
     await list.evaluate((element) => element.scrollTo(0, element.scrollHeight))
     await expect(page.getByRole('button', { name: '新建工程', exact: true })).toBeInViewport()
-    await expect(page.getByRole('button', { name: '数据与目录设置', exact: true })).toBeInViewport()
+    await expect(page.getByRole('button', { name: '设置', exact: true })).toBeInViewport()
   })
 
   test('窄屏：项目栏收起为下拉选择且页面不横向溢出', async ({ page }) => {
@@ -481,5 +481,33 @@ test.describe('工程项目推进台账', () => {
 
     await expect(page.getByRole('navigation', { name: '工程列表' })).toBeVisible()
     expect(errors).toEqual([])
+  })
+
+  test('外观：切换主题后立即生效，刷新后保持', async ({ page }) => {
+    await openGearPanel(page)
+    await page.getByRole('menuitemradio', { name: /夜墨/ }).click()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'yemo')
+
+    await page.reload()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'yemo')
+
+    await openGearPanel(page)
+    await page.getByRole('menuitemradio', { name: /宣纸/ }).click()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'xuanzhi')
+
+    await page.reload()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'xuanzhi')
+  })
+
+  test('外观：主题切换后界面仍可正常操作', async ({ page }) => {
+    await openGearPanel(page)
+    await page.getByRole('menuitemradio', { name: /青灰/ }).click()
+
+    await clickButton(page, '新建第一个工程')
+    await fillField(page, '工程名称', '滨江厂房改造')
+    await clickButton(page, '创建工程')
+
+    await expect(page.getByRole('button', { name: '滨江厂房改造', exact: true })).toBeVisible()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'qinghui')
   })
 })

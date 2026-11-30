@@ -6,10 +6,10 @@ import {
   SYSTEM_LIGHT_THEME,
   THEMES,
   THEME_IDS,
-  applyTheme,
   resolveTheme,
   type ThemeId,
-} from '@/ui/theme'
+} from '@/domain/theme'
+import { applyTheme } from '@/ui/theme'
 
 /** 每套主题必须定义的完整颜色令牌清单 */
 const COLOR_TOKENS = [

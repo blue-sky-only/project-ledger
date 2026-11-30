@@ -93,7 +93,7 @@ describe('备份导出与导入', () => {
     const user = userEvent.setup()
     render(<App harness={createTestHarness()} />)
 
-    await user.click(screen.getByRole('button', { name: '数据与目录设置' }))
+    await user.click(screen.getByRole('button', { name: '设置' }))
 
     expect(screen.getByRole('menuitem', { name: '导出备份' })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: '导入备份' })).toBeInTheDocument()
