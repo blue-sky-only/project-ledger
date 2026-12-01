@@ -45,8 +45,42 @@
 }
 
 .project-rail__entry {
+  position: relative;
   display: flex;
   align-items: center;
+}
+
+/*
+ * 拖动手柄与更多操作图标绝对定位，脱离行内布局，
+ * 名称按钮因此可以得到整行宽度，长名称的空间不再被图标挤占。
+ * 默认透明但仍可聚焦，悬停整行或图标获得焦点时浮现。
+ */
+.project-rail__actions {
+  position: absolute;
+  right: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  background: var(--paper-rail);
+  opacity: 0;
+}
+
+/* 选中项底色不同于纸面，图标背景随之对齐，避免浮层出现色块 */
+.project-rail__entry:has(.project-rail__item--active) .project-rail__actions {
+  background: var(--rail-active);
+}
+
+.project-rail__entry:hover .project-rail__actions,
+.project-rail__actions:focus-within {
+  opacity: 1;
+}
+
+/* 触屏设备没有悬停，直接显示操作图标 */
+@media (hover: none) {
+  .project-rail__actions {
+    opacity: 1;
+  }
 }
 
 .project-rail__item {
@@ -76,53 +110,20 @@
   color: var(--ink-text);
 }
 
-.project-rail__more {
-  flex: 0 0 auto;
+.project-rail__more,
+.project-rail__handle {
   background: none;
   border: none;
   padding: 2px 4px;
   font-size: 13px;
   line-height: 1;
   color: var(--ink-faint);
-  opacity: 0;
-}
-
-.project-rail__entry:hover .project-rail__more,
-.project-rail__more:focus-visible {
-  opacity: 1;
-}
-
-/* 触屏设备没有悬停，直接显示更多操作入口 */
-@media (hover: none) {
-  .project-rail__more {
-    opacity: 1;
-  }
 }
 
 .project-rail__handle {
-  flex: 0 0 auto;
-  background: none;
-  border: none;
-  padding: 2px 4px;
-  font-size: 13px;
-  line-height: 1;
-  color: var(--ink-faint);
-  opacity: 0;
   cursor: grab;
   /* 触屏拖动时不让页面跟着滚动 */
   touch-action: none;
-}
-
-.project-rail__entry:hover .project-rail__handle,
-.project-rail__handle:focus-visible {
-  opacity: 1;
-}
-
-/* 触屏设备没有悬停，直接显示拖动手柄 */
-@media (hover: none) {
-  .project-rail__handle {
-    opacity: 1;
-  }
 }
 
 .project-rail__entry--dragging .project-rail__item {

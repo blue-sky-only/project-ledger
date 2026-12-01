@@ -184,6 +184,7 @@ export function ProjectRail({
                   : 'project-rail__item'
               }
               aria-current={project.id === selectedProjectId ? 'true' : undefined}
+              title={project.name}
               onClick={() => onSelect(project.id)}
               onContextMenu={(event) => {
                 event.preventDefault()
@@ -197,37 +198,40 @@ export function ProjectRail({
               {project.name}
             </button>
 
-            <button
-              type="button"
-              className="project-rail__handle"
-              aria-label={`拖动 ${project.name}`}
-              onPointerDown={(event) => drag.onHandlePointerDown(event, project.id)}
-              onPointerMove={drag.onHandlePointerMove}
-              onPointerUp={drag.onHandlePointerUp}
-              onPointerCancel={drag.onHandlePointerCancel}
-              onKeyDown={(event) => handleHandleKeyDown(event, project)}
-            >
-              ⠿
-            </button>
+            {/* 操作图标绝对定位，脱离行内布局，把宽度全部留给工程名 */}
+            <div className="project-rail__actions">
+              <button
+                type="button"
+                className="project-rail__handle"
+                aria-label={`拖动 ${project.name}`}
+                onPointerDown={(event) => drag.onHandlePointerDown(event, project.id)}
+                onPointerMove={drag.onHandlePointerMove}
+                onPointerUp={drag.onHandlePointerUp}
+                onPointerCancel={drag.onHandlePointerCancel}
+                onKeyDown={(event) => handleHandleKeyDown(event, project)}
+              >
+                ⠿
+              </button>
 
-            <button
-              type="button"
-              className="project-rail__more"
-              aria-label={`${project.name} 的更多操作`}
-              aria-haspopup="menu"
-              onClick={(event) => {
-                setGearOpen(false)
-                const element = event.currentTarget
-                // 再次点击同一个「⋯」按钮时收起菜单
-                setMenu((current) =>
-                  current?.projectId === project.id
-                    ? null
-                    : { projectId: project.id, anchor: { kind: 'element', element } },
-                )
-              }}
-            >
-              ⋯
-            </button>
+              <button
+                type="button"
+                className="project-rail__more"
+                aria-label={`${project.name} 的更多操作`}
+                aria-haspopup="menu"
+                onClick={(event) => {
+                  setGearOpen(false)
+                  const element = event.currentTarget
+                  // 再次点击同一个「⋯」按钮时收起菜单
+                  setMenu((current) =>
+                    current?.projectId === project.id
+                      ? null
+                      : { projectId: project.id, anchor: { kind: 'element', element } },
+                  )
+                }}
+              >
+                ⋯
+              </button>
+            </div>
           </li>
         ))}
       </ul>

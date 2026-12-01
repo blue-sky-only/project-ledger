@@ -719,6 +719,24 @@ test.describe('工程项目推进台账', () => {
     await expect(toast).toHaveCSS('padding-right', '14px')
   })
 
+  test('工程名占满工程项宽度且悬浮显示完整名称', async ({ page }) => {
+    const name = '这是一个很长的工程名称用于验证完整名称提示与工程项宽度'
+    await page.getByRole('button', { name: '新建工程' }).click()
+    await page.getByLabel('工程名称').fill(name)
+    await page.getByRole('button', { name: '创建工程' }).click()
+    await waitForStoredCount(page, 'projects', 1)
+
+    const item = page.locator('.project-rail__item')
+    await expect(item).toHaveAttribute('title', name)
+
+    const itemBox = await item.boundingBox()
+    const entryBox = await page.locator('.project-rail__entry').boundingBox()
+    if (!itemBox || !entryBox) throw new Error('找不到工程项的几何信息')
+
+    // 拖动手柄与更多操作图标绝对定位后不再占用工程名所在行的宽度
+    expect(itemBox.width).toBeGreaterThanOrEqual(entryBox.width - 4)
+  })
+
   test('拖拽可以调整工程顺序并在刷新后保持', async ({ page }) => {
     await resetApp(page)
 

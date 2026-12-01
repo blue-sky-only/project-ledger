@@ -47,6 +47,16 @@ describe('工程栏布局', () => {
 
     expect(screen.getByRole('button', { name: '当前工程的更多操作' })).toBeDisabled()
   })
+
+  it('工程名称提供完整名称的悬浮提示', async () => {
+    const name = '这是一个很长的工程名称用于验证悬浮提示显示完整内容'
+    const harness = createTestHarness()
+    harness.createProject(name)
+    await harness.flush()
+    render(<App harness={harness} />)
+
+    expect(screen.getByRole('button', { name })).toHaveAttribute('title', name)
+  })
 })
 
 describe('工程列表排序交互', () => {
