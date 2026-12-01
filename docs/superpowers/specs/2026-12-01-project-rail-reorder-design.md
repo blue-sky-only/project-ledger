@@ -108,20 +108,20 @@ Dexie 版本从 2 升到 3：
 | 阶段 | 行为 |
 | --- | --- |
 | `pointerdown` 落在手柄上 | `setPointerCapture`，记录拖拽项与起始下标，标记拖拽中 |
-| `pointermove` | 用指针 Y 坐标与列表各项实测位置比对，算出目标下标；拖起项半透明抬升，落点处显示插入指示线 |
+| `pointermove` | 用指针 Y 坐标与列表各项实测位置比对，算出目标下标；拖起项半透明抬升，其余工程实时让位预览 |
 | `pointerup` | 提交 `store.moveProject(projectId, targetIndex)` |
 | `pointercancel` / `Esc` | 放弃本次拖拽，顺序还原，不写盘 |
 | 拖拽期间 | `user-select: none`、`cursor: grabbing`；手柄设 `touch-action: none`，避免触屏滚动干扰 |
 
-拖拽指示线沿用设计令牌 `--rule` 与 `--ink`，不引入新色值。
+拖拽反馈只用既有设计令牌（`--ink-faint`、`--ink`），不引入新色值。让位预览由列表顺序的临时预览实现，不额外绘制落点指示线。
 
 ### 5.3 键盘路径
 
 Pointer 手势对键盘与读屏用户不可用，因此提供等价路径：
 
 - 手柄聚焦后按 `↑` / `↓` 移动工程，调用 `store.shiftProject`。
-- 位于首位时 `↑` 无效，位于末位时 `↓` 无效；按钮同时以 `aria-disabled` 表达不可用。
-- 移动后通过 `aria-live="polite"` 播报「已移动到第 N 位，共 M 个工程」。
+- 位于首位时 `↑` 无效，位于末位时 `↓` 无效；此时不移动，并通过 `aria-live` 说明已在边界。
+- 移动后通过 `aria-live="polite"` 播报「已将「工程名」移动到第 N 位，共 M 个工程」。
 
 ### 5.4 窄屏行为
 
@@ -142,7 +142,7 @@ Pointer 手势对键盘与读屏用户不可用，因此提供等价路径：
 | `PROGRESS.md` | 记录节点完成情况 |
 | `MEMORY.md` | 记录「工程排序由 Project.order 承载」这一架构决策 |
 
-动效约束：拖拽反馈只有「拖起项抬升」与「落点指示线」两处，均由用户操作触发，符合 `DESIGN.md` 6.3；`prefers-reduced-motion: reduce` 时取消过渡。
+动效约束：拖拽反馈只有「拖起项抬升」与「其余工程让位」两处，均由用户操作触发，符合 `DESIGN.md` 6.3；`prefers-reduced-motion: reduce` 时取消过渡。
 
 ## 7. 测试策略
 
