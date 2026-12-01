@@ -171,7 +171,7 @@ describe('路线泳道与进度条', () => {
     expect(screen.queryByText(/已逾期/)).not.toBeInTheDocument()
   })
 
-  it('节点标题被截断时仍以悬浮提示保留完整标题', async () => {
+  it('节点标题按钮以 title 属性保留完整标题', async () => {
     const user = userEvent.setup()
     await setupWithNodes(user)
 

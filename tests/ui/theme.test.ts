@@ -318,7 +318,10 @@ describe('主题令牌体系', () => {
     const css = readFileSync(resolve(process.cwd(), 'src/styles/global.css'), 'utf8')
     // 扫描全部 body 规则块：既避免其他选择器中的合法 url() 造成误判，
     // 也保证新增的第二条 body 规则不会绕过「不加载图片」的约束。
-    const bodyRules = [...css.matchAll(/(?:^|\})\s*body\s*\{([^{}]*)\}/g)].map((match) => match[1])
+    // 用后顾断言而不是消费前一个 `}`，否则相邻的两条 body 规则会漏检后一条。
+    const bodyRules = [
+      ...css.matchAll(/(?<=^|[;{}])\s*body\s*\{([^{}]*)\}/g),
+    ].map((match) => match[1])
     expect(bodyRules.length, '未找到 body 规则块').toBeGreaterThan(0)
     for (const bodyRule of bodyRules) {
       expect(bodyRule, `body 规则中出现了图片加载：${bodyRule}`).not.toMatch(/url\(/)
