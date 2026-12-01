@@ -1,6 +1,6 @@
 # 工程项目推进台账 · 任务清单（ToList）
 
-> 版本：v2.0
+> 版本：v2.1
 > 上游依据：[`docs/requirements.md`](docs/requirements.md) 业务规则 · [`DESIGN.md`](DESIGN.md) 界面规范
 > 维护规则：每完成一个节点，更新本文件的勾选状态，并同步 [`PROGRESS.md`](PROGRESS.md)
 
@@ -719,6 +719,20 @@
 **验收**：`npx playwright test` 27 项全部通过（含新增 3 项）；既有用例全部回归通过；Windows 未验证。
 
 **提交**：`补齐工程归档端到端验收并同步文档`
+
+---
+
+### 节点 29 · README 归档截图与发布说明
+
+- [x] 用真实浏览器重新截取 8 张既有界面截图
+- [x] 新增归档管理页截图 `09-archive-page.png`
+- [x] README 补充工程归档说明，并更新齿轮面板、工程菜单与归档页截图
+- [x] README 测试计数更新为 475 项单元/组件、27 项端到端
+- [x] 更新 `PLANS.md` 与 `PROGRESS.md` 的节点状态
+
+**验收**：截图来自当前 `main` 构建；README 图片引用全部存在；475 项单元/组件测试与 27 项端到端测试通过；Windows 未验证。
+
+**提交**：`完善归档功能 README 截图与说明`
 
 ---
 
