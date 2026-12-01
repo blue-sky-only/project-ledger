@@ -25,7 +25,7 @@ export class InMemoryRepo implements LedgerRepository {
   }
 
   async listProjects(): Promise<Project[]> {
-    return [...this.projects.values()]
+    return [...this.projects.values()].sort((a, b) => a.order - b.order)
   }
 
   async deleteProject(id: string): Promise<void> {

@@ -600,6 +600,7 @@ describe('LedgerStore', () => {
     const project: Project = {
       id: 'p-import',
       name: '导入工程',
+      order: 0,
       createdAt: '2026-11-29T00:00:00.000Z',
       updatedAt: '2026-11-29T00:00:00.000Z',
     }

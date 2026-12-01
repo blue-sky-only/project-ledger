@@ -23,7 +23,8 @@ export class LedgerRepo implements LedgerRepository {
   }
 
   async listProjects(): Promise<Project[]> {
-    return this.db.projects.toArray()
+    const projects = await this.db.projects.toArray()
+    return projects.sort((a, b) => a.order - b.order)
   }
 
   async deleteProject(id: string): Promise<void> {

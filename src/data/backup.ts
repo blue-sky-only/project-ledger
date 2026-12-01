@@ -202,6 +202,12 @@ function normalizeBundle(entry: unknown): ProjectBundle {
     throw new Error('备份文件中的工程数据不完整')
   }
 
+  const normalizedProject = {
+    ...(project as unknown as Project),
+    // 旧版本备份没有 order 字段，先补 0，导入时再按导入顺序重建。
+    order: typeof project.order === 'number' ? project.order : 0,
+  }
+
   const tracks = records(entry.tracks).filter(
     (track) => typeof track.id === 'string' && track.projectId === project.id,
   ) as unknown as Track[]
@@ -227,7 +233,7 @@ function normalizeBundle(entry: unknown): ProjectBundle {
   ) as unknown as Issue[]
 
   return {
-    project: project as unknown as Project,
+    project: normalizedProject,
     tracks,
     nodes,
     todos,

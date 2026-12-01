@@ -19,6 +19,7 @@ function makeProject(id: string, name: string): Project {
   return {
     id,
     name,
+    order: 0,
     createdAt: '2026-11-29T00:00:00.000Z',
     updatedAt: '2026-11-29T00:00:00.000Z',
   }
@@ -183,6 +184,41 @@ describe('备份序列化与解析', () => {
         }),
       ),
     ).toThrow('备份文件中的工程数据不完整')
+  })
+
+  it('旧备份缺少 order 字段时补默认值', () => {
+    const parsed = parseBackup(
+      JSON.stringify({
+        format: BACKUP_FORMAT,
+        version: BACKUP_VERSION,
+        exportedAt: '2026-11-29T12:00:00.000Z',
+        projects: [
+          {
+            project: {
+              id: 'p1',
+              name: '工程一',
+              createdAt: '2026-11-29T00:00:00.000Z',
+              updatedAt: '2026-11-29T00:00:00.000Z',
+            },
+          },
+        ],
+      }),
+    )
+
+    expect(parsed[0]?.project.order).toBe(0)
+  })
+
+  it('备份中的 order 字段原样保留', () => {
+    const parsed = parseBackup(
+      JSON.stringify({
+        format: BACKUP_FORMAT,
+        version: BACKUP_VERSION,
+        exportedAt: '2026-11-29T12:00:00.000Z',
+        projects: [{ project: { ...makeProject('p1', '工程一'), order: 3 } }],
+      }),
+    )
+
+    expect(parsed[0]?.project.order).toBe(3)
   })
 })
 

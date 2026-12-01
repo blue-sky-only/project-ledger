@@ -170,6 +170,8 @@ export class LedgerStore {
     const project: Project = {
       id: generateId(),
       name: trimmed,
+      // 新建工程追加到末尾。
+      order: this.state.projects.length,
       createdAt: nowIso(),
       updatedAt: nowIso(),
     }

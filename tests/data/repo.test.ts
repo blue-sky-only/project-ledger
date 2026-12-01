@@ -7,6 +7,7 @@ function makeProject(partial: Partial<Project> = {}): Project {
   return {
     id: 'p1',
     name: '滨江厂房改造',
+    order: 0,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
     ...partial,
@@ -86,6 +87,16 @@ describe('LedgerRepo', () => {
       const projects = await repo.listProjects()
 
       expect(projects.map((p) => p.id).sort()).toEqual(['p1', 'p2'])
+    })
+
+    it('按 order 升序列出项目', async () => {
+      await repo.putProject(makeProject({ id: 'p1', order: 2 }))
+      await repo.putProject(makeProject({ id: 'p2', order: 0 }))
+      await repo.putProject(makeProject({ id: 'p3', order: 1 }))
+
+      const projects = await repo.listProjects()
+
+      expect(projects.map((p) => p.id)).toEqual(['p2', 'p3', 'p1'])
     })
 
     it('更新项目名称', async () => {

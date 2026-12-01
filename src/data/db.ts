@@ -32,6 +32,17 @@ export class LedgerDb extends Dexie {
     this.version(2).stores({
       settings: 'key',
     })
+    this.version(3)
+      .stores({
+        projects: 'id, name, order, updatedAt',
+      })
+      .upgrade(async (tx) => {
+        const table = tx.table('projects')
+        const projects = (await table.toArray()) as Project[]
+        // 按创建时间升序回填，保证升级前后列表顺序一致。
+        const sorted = [...projects].sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+        await table.bulkPut(sorted.map((project, index) => ({ ...project, order: index })))
+      })
   }
 }
 
