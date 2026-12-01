@@ -34,6 +34,12 @@ function nodeTitles(): string[] {
   return [...(chain?.querySelectorAll('.node-block__title') ?? [])].map((n) => n.textContent ?? '')
 }
 
+/** 取得节点链中的拖动手柄 */
+function nodeDragHandles(): HTMLElement[] {
+  const chain = document.querySelector('.node-chain')
+  return [...(chain?.querySelectorAll<HTMLElement>('.node-block__handle') ?? [])]
+}
+
 describe('节点管理', () => {
   it('节点按顺序出现在路线中', async () => {
     const user = userEvent.setup()
@@ -138,7 +144,7 @@ describe('拖拽排序', () => {
     await setupWithNodes(user)
 
     // 第一个节点是推进点，其余为未开始
-    const handles = screen.getAllByRole('button', { name: /拖动/ })
+    const handles = nodeDragHandles()
     expect(handles.length).toBeGreaterThan(0)
   })
 
@@ -146,15 +152,16 @@ describe('拖拽排序', () => {
     const user = userEvent.setup()
     await setupWithNodes(user)
 
-    const first = screen.getAllByRole('listitem')[0]
-    expect(first?.querySelector('[aria-label^="拖动"]')).toBeNull()
+    // 节点链中的第一个节点是推进点
+    const first = document.querySelector('.node-chain__item')
+    expect(first?.querySelector('.node-block__handle')).toBeNull()
   })
 
   it('拖动未开始的节点可改变顺序', async () => {
     const user = userEvent.setup()
     await setupWithNodes(user)
 
-    const handles = screen.getAllByRole('button', { name: /拖动/ })
+    const handles = nodeDragHandles()
     // 第三个节点「设备进场」的拖动手柄
     await user.click(handles[handles.length - 1] as HTMLElement)
 
