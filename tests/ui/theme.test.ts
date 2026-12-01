@@ -316,13 +316,17 @@ describe('主题令牌体系', () => {
 
   it('背景横格为 24px 行距且不加载图片', () => {
     const css = readFileSync(resolve(process.cwd(), 'src/styles/global.css'), 'utf8')
-    // 只检查 body 规则块，避免其他选择器中的合法 url() 造成误判。
-    const bodyRule = css.match(/(?:^|\})\s*body\s*\{([^{}]*)\}/)?.[1] ?? ''
-    expect(bodyRule).not.toBe('')
-    expect(bodyRule).toMatch(/var\(--paper\) 0 24px,\s*var\(--paper-grid\) 24px 25px/)
-    const backgroundImage = bodyRule.match(/background-image\s*:\s*([^;]+);/)?.[1] ?? ''
+    // 扫描全部 body 规则块：既避免其他选择器中的合法 url() 造成误判，
+    // 也保证新增的第二条 body 规则不会绕过「不加载图片」的约束。
+    const bodyRules = [...css.matchAll(/(?:^|\})\s*body\s*\{([^{}]*)\}/g)].map((match) => match[1])
+    expect(bodyRules.length, '未找到 body 规则块').toBeGreaterThan(0)
+    for (const bodyRule of bodyRules) {
+      expect(bodyRule, `body 规则中出现了图片加载：${bodyRule}`).not.toMatch(/url\(/)
+    }
+    const allBodyRules = bodyRules.join('\n')
+    expect(allBodyRules).toMatch(/var\(--paper\) 0 24px,\s*var\(--paper-grid\) 24px 25px/)
+    const backgroundImage = allBodyRules.match(/background-image\s*:\s*([^;]+);/)?.[1] ?? ''
     expect(backgroundImage).toMatch(/repeating-linear-gradient/)
-    expect(bodyRule).not.toMatch(/url\(/)
   })
 })
 

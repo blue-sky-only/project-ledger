@@ -649,6 +649,17 @@ test.describe('工程项目推进台账', () => {
     expect(inputHeight).toBeGreaterThanOrEqual(36)
   })
 
+  test('视觉：页面背景为 24px 横格且不加载图片', async ({ page }) => {
+    const backgroundImage = await page.locator('body').evaluate(
+      (element) => getComputedStyle(element).backgroundImage,
+    )
+    expect(backgroundImage).toContain('repeating-linear-gradient')
+    expect(backgroundImage).not.toContain('url(')
+    // 24px 纸带 + 1px 格线，两个色标都应出现在计算值中。
+    expect(backgroundImage).toContain('24px')
+    expect(backgroundImage).toContain('25px')
+  })
+
   test('视觉：抽屉分区、设置面板、确认框与提示浮层的间距尺寸一致', async ({ page }) => {
     await createProjectWithNodes(page, ['基础验收'])
     await clickButton(page, '基础验收')

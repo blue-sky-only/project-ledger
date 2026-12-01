@@ -170,4 +170,12 @@ describe('路线泳道与进度条', () => {
 
     expect(screen.queryByText(/已逾期/)).not.toBeInTheDocument()
   })
+
+  it('节点标题被截断时仍以悬浮提示保留完整标题', async () => {
+    const user = userEvent.setup()
+    await setupWithNodes(user)
+
+    const title = screen.getByRole('button', { name: '基础验收' })
+    expect(title).toHaveAttribute('title', '基础验收')
+  })
 })

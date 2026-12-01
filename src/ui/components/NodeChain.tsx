@@ -88,6 +88,7 @@ export function NodeChain({
                   <button
                     type="button"
                     className="node-block__title"
+                    title={node.title}
                     onClick={() => onSelect(node.id)}
                     aria-describedby={`node-status-${node.id}`}
                   >
