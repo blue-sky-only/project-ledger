@@ -250,29 +250,79 @@ describe('主题令牌体系', () => {
     }
   })
 
-  const REFINED_SURFACES: Record<ThemeId, { grid: string; panel: string; active: string }> = {
-    xuanzhi: { grid: '#e8e1d2', panel: '#fffdf8', active: '#e9dfca' },
-    zhuqing: { grid: '#e1e7d7', panel: '#fafbf5', active: '#dde5d0' },
-    qinghui: { grid: '#e1e5e9', panel: '#fafbfc', active: '#dde3e8' },
-    zhuyin: { grid: '#ede0d2', panel: '#fff8f2', active: '#ead7c5' },
-    ouhe: { grid: '#e6dee4', panel: '#fcf8fb', active: '#e3d7e0' },
-    yemo: { grid: '#22272e', panel: '#252b33', active: '#343d47' },
+  const REFINED_SURFACES: Record<
+    ThemeId,
+    { grid: string; panel: string; rail: string; active: string; sunken: string }
+  > = {
+    xuanzhi: {
+      grid: '#e8e1d2',
+      panel: '#fffdf8',
+      rail: '#f0eadf',
+      active: '#e9dfca',
+      sunken: '#f4efe5',
+    },
+    zhuqing: {
+      grid: '#e1e7d7',
+      panel: '#fafbf5',
+      rail: '#e8ede0',
+      active: '#dde5d0',
+      sunken: '#eaeedf',
+    },
+    qinghui: {
+      grid: '#e1e5e9',
+      panel: '#fafbfc',
+      rail: '#e9edf0',
+      active: '#dde3e8',
+      sunken: '#eceff2',
+    },
+    zhuyin: {
+      grid: '#ede0d2',
+      panel: '#fff8f2',
+      rail: '#f2e6da',
+      active: '#ead7c5',
+      sunken: '#f5e9dd',
+    },
+    ouhe: {
+      grid: '#e6dee4',
+      panel: '#fcf8fb',
+      rail: '#eee6ec',
+      active: '#e3d7e0',
+      sunken: '#f0e8ee',
+    },
+    // 夜墨的 --paper-rail 未在简报 Step 3 中列出，按简报保持原值。
+    yemo: {
+      grid: '#22272e',
+      panel: '#252b33',
+      rail: '#20262d',
+      active: '#343d47',
+      sunken: '#222830',
+    },
   }
 
-  it('六套主题使用各自校准后的纸面与格线', () => {
+  it('六套主题使用各自校准后的纸面、栏面与凹陷面', () => {
     for (const theme of THEMES) {
       const expected = REFINED_SURFACES[theme.id]
       expect(token(theme.id, '--paper-grid')).toBe(expected.grid)
       expect(token(theme.id, '--paper-panel')).toBe(expected.panel)
+      expect(token(theme.id, '--paper-rail')).toBe(expected.rail)
       expect(token(theme.id, '--rail-active')).toBe(expected.active)
-      expect(contrast(token(theme.id, '--paper'), token(theme.id, '--paper-grid'))).toBeLessThanOrEqual(1.25)
+      expect(token(theme.id, '--paper-sunken')).toBe(expected.sunken)
+      // 横格需低对比以免抢正文，同时保持可见，避免纸面与格线融为一体。
+      const gridContrast = contrast(token(theme.id, '--paper'), token(theme.id, '--paper-grid'))
+      expect(gridContrast, `${theme.name} 的格线对比度过高`).toBeLessThanOrEqual(1.25)
+      expect(gridContrast, `${theme.name} 的格线对比度过低，横格将不可见`).toBeGreaterThanOrEqual(1.05)
     }
   })
 
   it('背景横格为 24px 行距且不加载图片', () => {
     const css = readFileSync(resolve(process.cwd(), 'src/styles/global.css'), 'utf8')
-    expect(css).toMatch(/var\(--paper\) 0 24px,\s*var\(--paper-grid\) 24px 25px/)
-    expect(css).not.toMatch(/url\(/)
+    // 只检查 body 规则块，避免其他选择器中的合法 url() 造成误判。
+    const bodyRule = css.match(/(?:^|\})\s*body\s*\{([^{}]*)\}/)?.[1] ?? ''
+    expect(bodyRule).not.toBe('')
+    expect(bodyRule).toMatch(/var\(--paper\) 0 24px,\s*var\(--paper-grid\) 24px 25px/)
+    const backgroundImage = bodyRule.match(/background-image\s*:\s*([^;]+);/)?.[1] ?? ''
+    expect(backgroundImage).toMatch(/repeating-linear-gradient/)
+    expect(bodyRule).not.toMatch(/url\(/)
   })
 })
 
