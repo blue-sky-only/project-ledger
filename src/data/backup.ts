@@ -204,7 +204,8 @@ function normalizeBundle(entry: unknown): ProjectBundle {
 
   const normalizedProject = {
     ...(project as unknown as Project),
-    // 旧版本备份没有 order 字段，先补 0，导入时再按导入顺序重建。
+    // 旧版本备份没有 order 字段，这里先补 0 占位。
+    // 按导入顺序重建稠密顺序属于后续任务的范围，当前解析阶段不做重建。
     order: typeof project.order === 'number' ? project.order : 0,
   }
 
