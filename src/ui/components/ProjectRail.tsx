@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { Project } from '@/domain/types'
 import type { ThemePreference } from '@/domain/theme'
+import { useProjectDrag } from '@/ui/useProjectDrag'
 import { GearPanel } from './GearPanel'
 import { ProjectMenu } from './ProjectMenu'
 import { RailMenu, type RailMenuAnchor } from './RailMenu'
@@ -31,6 +32,10 @@ export interface ProjectRailProps {
   themePreference: ThemePreference
   /** 切换主题偏好 */
   onChangeTheme: (preference: ThemePreference) => void
+  /** 拖拽落点提交 */
+  onMoveProject: (projectId: string, targetIndex: number) => void
+  /** 键盘上下移动工程 */
+  onShiftProject: (projectId: string, offset: number) => { ok: boolean; error?: string }
 }
 
 /**
@@ -58,6 +63,8 @@ export function ProjectRail({
   onImportDirectory,
   themePreference,
   onChangeTheme,
+  onMoveProject,
+  onShiftProject,
 }: ProjectRailProps) {
   /** 当前展开的工程菜单 */
   const [menu, setMenu] = useState<{ projectId: string; anchor: RailMenuAnchor } | null>(null)
@@ -66,6 +73,47 @@ export function ProjectRail({
   const [gearOpen, setGearOpen] = useState(false)
   /** 齿轮按钮元素，作为面板的定位锚点 */
   const gearRef = useRef<HTMLButtonElement | null>(null)
+  /** 键盘移动后的播报文案 */
+  const [announcement, setAnnouncement] = useState('')
+
+  const drag = useProjectDrag({
+    projects,
+    onMove: (projectId, targetIndex) => onMoveProject(projectId, targetIndex),
+  })
+
+  /** 拖拽预览顺序，没有预览时用传入顺序 */
+  const ordered = useMemo(() => {
+    if (!drag.previewIds) return projects
+    const byId = new Map(projects.map((project) => [project.id, project]))
+    return drag.previewIds
+      .map((id) => byId.get(id))
+      .filter((project): project is Project => Boolean(project))
+  }, [drag.previewIds, projects])
+
+  /** 手柄上用方向键移动工程 */
+  function handleHandleKeyDown(
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    project: Project,
+  ) {
+    if (event.key === 'Escape') {
+      drag.onHandlePointerCancel()
+      return
+    }
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+
+    event.preventDefault()
+    const offset = event.key === 'ArrowUp' ? -1 : 1
+    const result = onShiftProject(project.id, offset)
+    if (!result.ok) {
+      setAnnouncement(result.error ?? '无法移动')
+      return
+    }
+
+    const index = projects.findIndex((item) => item.id === project.id)
+    setAnnouncement(
+      `已将「${project.name}」移动到第 ${index + offset + 1} 位，共 ${projects.length} 个工程`,
+    )
+  }
 
   return (
     <nav className="project-rail" aria-label="工程列表">
@@ -111,9 +159,23 @@ export function ProjectRail({
         </button>
       </div>
 
-      <ul className="project-rail__list">
-        {projects.map((project) => (
-          <li key={project.id} className="project-rail__entry">
+      <ul
+        className={
+          drag.draggingId ? 'project-rail__list project-rail__list--dragging' : 'project-rail__list'
+        }
+        ref={drag.listRef}
+      >
+        {ordered.map((project) => (
+          <li
+            key={project.id}
+            className={
+              project.id === drag.draggingId
+                ? 'project-rail__entry project-rail__entry--dragging'
+                : 'project-rail__entry'
+            }
+            data-project-id={project.id}
+            data-project-order={project.order}
+          >
             <button
               type="button"
               className={
@@ -133,6 +195,19 @@ export function ProjectRail({
               }}
             >
               {project.name}
+            </button>
+
+            <button
+              type="button"
+              className="project-rail__handle"
+              aria-label={`拖动 ${project.name}`}
+              onPointerDown={(event) => drag.onHandlePointerDown(event, project.id)}
+              onPointerMove={drag.onHandlePointerMove}
+              onPointerUp={drag.onHandlePointerUp}
+              onPointerCancel={drag.onHandlePointerCancel}
+              onKeyDown={(event) => handleHandleKeyDown(event, project)}
+            >
+              ⠿
             </button>
 
             <button
@@ -228,6 +303,10 @@ export function ProjectRail({
           />
         </RailMenu>
       ) : null}
+
+      <p className="visually-hidden" aria-live="polite">
+        {announcement}
+      </p>
     </nav>
   )
 }

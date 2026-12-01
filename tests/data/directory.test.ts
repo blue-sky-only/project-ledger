@@ -21,6 +21,7 @@ function makeProject(id: string, name: string): Project {
   return {
     id,
     name,
+    order: 0,
     createdAt: '2026-11-29T00:00:00.000Z',
     updatedAt: '2026-11-29T00:00:00.000Z',
   }

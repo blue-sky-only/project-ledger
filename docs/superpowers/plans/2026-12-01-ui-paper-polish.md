@@ -1,6 +1,6 @@
 # 界面与背景皮肤精修实施计划
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **执行要求**：逐个任务实施本计划，步骤用复选框（`- [ ]`）跟踪。
 
 **Goal:** 在不改变业务行为的前提下，精修工程台账的主视图、抽屉、表单与六套主题背景，使节点信息更易读、操作层级更清晰、纸面背景更舒展。
 

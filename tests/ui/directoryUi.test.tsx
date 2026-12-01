@@ -12,6 +12,7 @@ function makeBundle(): ProjectBundle {
     project: {
       id: 'p-dir',
       name: '导入工程',
+      order: 0,
       createdAt: '2026-11-29T00:00:00.000Z',
       updatedAt: '2026-11-29T00:00:00.000Z',
     },

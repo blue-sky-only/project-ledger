@@ -718,4 +718,115 @@ test.describe('工程项目推进台账', () => {
     await expect(toast).toHaveCSS('padding-left', '14px')
     await expect(toast).toHaveCSS('padding-right', '14px')
   })
+
+  test('拖拽可以调整工程顺序并在刷新后保持', async ({ page }) => {
+    await resetApp(page)
+
+    for (const name of ['甲工程', '乙工程']) {
+      await page.getByRole('button', { name: '新建工程' }).click()
+      await page.getByLabel('工程名称').fill(name)
+      await page.getByRole('button', { name: '创建工程' }).click()
+    }
+    await waitForStoredCount(page, 'projects', 2)
+
+    expect(await page.locator('.project-rail__item').allTextContents()).toEqual([
+      '甲工程',
+      '乙工程',
+    ])
+
+    // 把甲工程拖到乙工程下方
+    const handle = page.getByRole('button', { name: '拖动 甲工程' })
+    const box = await handle.boundingBox()
+    if (!box) throw new Error('找不到拖动手柄')
+
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 60, { steps: 12 })
+    await page.mouse.up()
+
+    await expect
+      .poll(() => page.locator('.project-rail__item').allTextContents())
+      .toEqual(['乙工程', '甲工程'])
+
+    // 等落库后再刷新，顺序应当保持
+    await expect
+      .poll(() =>
+        page.evaluate(async () => {
+          const request = indexedDB.open('project-ledger')
+          const database = await new Promise<IDBDatabase>((resolve, reject) => {
+            request.onsuccess = () => resolve(request.result)
+            request.onerror = () => reject(request.error)
+          })
+          try {
+            const projects = await new Promise<Array<{ name: string; order: number }>>(
+              (resolve, reject) => {
+                const getAll = database
+                  .transaction('projects', 'readonly')
+                  .objectStore('projects')
+                  .getAll()
+                getAll.onsuccess = () => resolve(getAll.result)
+                getAll.onerror = () => reject(getAll.error)
+              },
+            )
+            return projects.sort((a, b) => a.order - b.order).map((project) => project.name)
+          } finally {
+            database.close()
+          }
+        }),
+      )
+      .toEqual(['乙工程', '甲工程'])
+
+    await page.reload()
+    await page.waitForLoadState('networkidle')
+    await expect
+      .poll(() => page.locator('.project-rail__item').allTextContents())
+      .toEqual(['乙工程', '甲工程'])
+  })
+
+})
+
+/**
+ * 旧库迁移验证需要「首次打开应用时数据库仍是 v1」，
+ * 因此放在 describe 之外，避开 beforeEach 中先启动应用的 resetApp。
+ * 用 addInitScript 在应用脚本运行前建好 v1 库，避免拦脚本带来的不稳定性。
+ */
+test('旧库在真实浏览器中升级后顺序稠密', async ({ page }) => {
+  await page.addInitScript(async () => {
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open('project-ledger', 1)
+      request.onupgradeneeded = () => {
+        request.result.createObjectStore('projects', { keyPath: 'id' })
+      }
+      request.onsuccess = () => {
+        const database = request.result
+        const transaction = database.transaction('projects', 'readwrite')
+        const store = transaction.objectStore('projects')
+        store.put({
+          id: 'b',
+          name: '乙工程',
+          createdAt: '2026-01-02T00:00:00.000Z',
+          updatedAt: '2026-01-02T00:00:00.000Z',
+        })
+        store.put({
+          id: 'a',
+          name: '甲工程',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        })
+        transaction.oncomplete = () => {
+          database.close()
+          resolve()
+        }
+        transaction.onerror = () => reject(transaction.error)
+      }
+      request.onerror = () => reject(request.error)
+    })
+  })
+
+  await page.goto('/')
+  await page.waitForLoadState('networkidle')
+
+  await expect
+    .poll(() => page.locator('.project-rail__item').allTextContents())
+    .toEqual(['甲工程', '乙工程'])
 })

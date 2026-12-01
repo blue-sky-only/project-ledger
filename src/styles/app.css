@@ -99,6 +99,54 @@
   }
 }
 
+.project-rail__handle {
+  flex: 0 0 auto;
+  background: none;
+  border: none;
+  padding: 2px 4px;
+  font-size: 13px;
+  line-height: 1;
+  color: var(--ink-faint);
+  opacity: 0;
+  cursor: grab;
+  /* 触屏拖动时不让页面跟着滚动 */
+  touch-action: none;
+}
+
+.project-rail__entry:hover .project-rail__handle,
+.project-rail__handle:focus-visible {
+  opacity: 1;
+}
+
+/* 触屏设备没有悬停，直接显示拖动手柄 */
+@media (hover: none) {
+  .project-rail__handle {
+    opacity: 1;
+  }
+}
+
+.project-rail__entry--dragging .project-rail__item {
+  opacity: 0.45;
+}
+
+.project-rail__list--dragging {
+  user-select: none;
+  cursor: grabbing;
+}
+
+/* 仅供读屏使用的文本 */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .project-rail__select {
   display: none;
 }

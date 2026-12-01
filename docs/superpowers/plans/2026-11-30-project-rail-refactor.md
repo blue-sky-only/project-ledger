@@ -1,6 +1,6 @@
 # 左侧工程栏重构 实现计划
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **执行要求**：逐个任务实施本计划，步骤用复选框（`- [ ]`）跟踪。
 
 **Goal:** 让左侧工程栏在工程数量增长时保持可用——工程列表独立滚动、底部操作条常驻，数据与目录操作收进齿轮浮层面板，工程的重命名与删除改由右键菜单呼出。
 

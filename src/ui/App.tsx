@@ -616,6 +616,15 @@ export function App({ harness, directory = nativeDirectoryPort }: AppProps = {})
         }}
         themePreference={themePreference}
         onChangeTheme={handleChangeTheme}
+        onMoveProject={(projectId, targetIndex) => {
+          store.moveProject(projectId, targetIndex)
+          void store.flush()
+        }}
+        onShiftProject={(projectId, offset) => {
+          const result = store.shiftProject(projectId, offset)
+          if (result.ok) void store.flush()
+          return result
+        }}
       />
 
       <main className="lanes">{renderContent()}</main>

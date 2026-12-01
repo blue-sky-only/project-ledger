@@ -17,6 +17,8 @@ export interface Project {
   description?: string
   /** 绑定的工程目录名；未绑定项目根目录时为空 */
   directoryName?: string
+  /** 工程在项目栏中的展示顺序，稠密整数 0..n-1 */
+  order: number
   createdAt: string
   updatedAt: string
 }
