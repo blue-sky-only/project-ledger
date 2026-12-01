@@ -692,142 +692,173 @@ describe('LedgerStore', () => {
       expect((await repo.getProject(projectId))?.name).toBe('工程二')
     })
   })
-})
 
-describe('工程排序', () => {
-  it('新建工程落在末尾', () => {
-    const store = new LedgerStore(new InMemoryRepo())
+  describe('工程排序', () => {
+    /** 记录工程写入次数的仓储，用于断言顺序未变化时不落盘 */
+    class CountingRepo extends InMemoryRepo {
+      /** 工程写入次数 */
+      projectWrites = 0
 
-    store.createProject('工程一')
-    store.createProject('工程二')
+      override async putProject(project: Project): Promise<void> {
+        this.projectWrites += 1
+        await super.putProject(project)
+      }
+    }
 
-    expect(store.getState().projects.map((project) => [project.name, project.order])).toEqual([
-      ['工程一', 0],
-      ['工程二', 1],
-    ])
-  })
+    it('新建工程落在末尾', () => {
+      const store = new LedgerStore(new InMemoryRepo())
 
-  it('moveProject 把工程移到目标下标并落盘', async () => {
-    const repo = new InMemoryRepo()
-    const store = new LedgerStore(repo)
-    store.createProject('工程一')
-    store.createProject('工程二')
-    store.createProject('工程三')
-    await store.flush()
+      store.createProject('工程一')
+      store.createProject('工程二')
 
-    const first = store.getState().projects[0]
-    const result = store.moveProject(first?.id ?? '', 2)
-    await store.flush()
+      expect(store.getState().projects.map((project) => [project.name, project.order])).toEqual([
+        ['工程一', 0],
+        ['工程二', 1],
+      ])
+    })
 
-    expect(result.ok).toBe(true)
-    expect(store.getState().projects.map((project) => project.name)).toEqual([
-      '工程二',
-      '工程三',
-      '工程一',
-    ])
-    expect((await repo.getProject(first?.id ?? ''))?.order).toBe(2)
-  })
+    it('moveProject 把工程移到目标下标并落盘', async () => {
+      const repo = new InMemoryRepo()
+      const store = new LedgerStore(repo)
+      store.createProject('工程一')
+      store.createProject('工程二')
+      store.createProject('工程三')
+      await store.flush()
 
-  it('moveProject 目标工程不存在时返回错误', () => {
-    const store = new LedgerStore(new InMemoryRepo())
-    store.createProject('工程一')
+      const first = store.getState().projects[0]
+      const result = store.moveProject(first?.id ?? '', 2)
+      await store.flush()
 
-    const result = store.moveProject('不存在的工程', 0)
+      expect(result.ok).toBe(true)
+      expect(store.getState().projects.map((project) => project.name)).toEqual([
+        '工程二',
+        '工程三',
+        '工程一',
+      ])
+      expect((await repo.getProject(first?.id ?? ''))?.order).toBe(2)
+    })
 
-    expect(result.ok).toBe(false)
-    expect(result.error).toBe('工程不存在')
-  })
+    it('moveProject 目标工程不存在时返回错误', () => {
+      const store = new LedgerStore(new InMemoryRepo())
+      store.createProject('工程一')
 
-  it('shiftProject 向上向下移动一位', () => {
-    const store = new LedgerStore(new InMemoryRepo())
-    store.createProject('工程一')
-    store.createProject('工程二')
-    store.createProject('工程三')
+      const result = store.moveProject('不存在的工程', 0)
 
-    const first = store.getState().projects[0]
-    store.shiftProject(first?.id ?? '', 1)
-    expect(store.getState().projects.map((project) => project.name)).toEqual([
-      '工程二',
-      '工程一',
-      '工程三',
-    ])
+      expect(result.ok).toBe(false)
+      expect(result.error).toBe('工程不存在')
+    })
 
-    const second = store.getState().projects[1]
-    store.shiftProject(second?.id ?? '', -1)
-    expect(store.getState().projects.map((project) => project.name)).toEqual([
-      '工程一',
-      '工程二',
-      '工程三',
-    ])
-  })
+    it('moveProject 移到原位时不写盘', async () => {
+      const repo = new CountingRepo()
+      const store = new LedgerStore(repo)
+      store.createProject('工程一')
+      store.createProject('工程二')
+      await store.flush()
 
-  it('shiftProject 在边界不移动并返回错误', () => {
-    const store = new LedgerStore(new InMemoryRepo())
-    store.createProject('工程一')
-    store.createProject('工程二')
+      const writesBefore = repo.projectWrites
+      const second = store.getState().projects[1]
+      const result = store.moveProject(second?.id ?? '', 1)
+      await store.flush()
 
-    const first = store.getState().projects[0]
-    const last = store.getState().projects[1]
+      expect(result.ok).toBe(true)
+      expect(repo.projectWrites).toBe(writesBefore)
+      expect(store.getState().projects.map((project) => project.name)).toEqual([
+        '工程一',
+        '工程二',
+      ])
+    })
 
-    expect(store.shiftProject(first?.id ?? '', -1).ok).toBe(false)
-    expect(store.shiftProject(last?.id ?? '', 1).ok).toBe(false)
-    expect(store.getState().projects.map((project) => project.name)).toEqual(['工程一', '工程二'])
-  })
+    it('shiftProject 向上向下移动一位', () => {
+      const store = new LedgerStore(new InMemoryRepo())
+      store.createProject('工程一')
+      store.createProject('工程二')
+      store.createProject('工程三')
 
-  it('删除工程后剩余工程顺序重排并落盘', async () => {
-    const repo = new InMemoryRepo()
-    const store = new LedgerStore(repo)
-    store.createProject('工程一')
-    store.createProject('工程二')
-    store.createProject('工程三')
-    await store.flush()
+      const first = store.getState().projects[0]
+      store.shiftProject(first?.id ?? '', 1)
+      expect(store.getState().projects.map((project) => project.name)).toEqual([
+        '工程二',
+        '工程一',
+        '工程三',
+      ])
 
-    const first = store.getState().projects[0]
-    store.deleteProject(first?.id ?? '')
-    await store.flush()
+      const second = store.getState().projects[1]
+      store.shiftProject(second?.id ?? '', -1)
+      expect(store.getState().projects.map((project) => project.name)).toEqual([
+        '工程一',
+        '工程二',
+        '工程三',
+      ])
+    })
 
-    expect(store.getState().projects.map((project) => [project.name, project.order])).toEqual([
-      ['工程二', 0],
-      ['工程三', 1],
-    ])
-    expect((await repo.getProject(store.getState().projects[0]?.id ?? ''))?.order).toBe(0)
-  })
+    it('shiftProject 在边界不移动并返回错误', () => {
+      const store = new LedgerStore(new InMemoryRepo())
+      store.createProject('工程一')
+      store.createProject('工程二')
 
-  it('导入后按导入顺序重建顺序', async () => {
-    const store = new LedgerStore(new InMemoryRepo())
+      const first = store.getState().projects[0]
+      const last = store.getState().projects[1]
 
-    await store.importBundles([
-      {
-        project: {
-          id: 'p2',
-          name: '乙工程',
-          order: 0,
-          createdAt: '2026-01-02T00:00:00.000Z',
-          updatedAt: '2026-01-02T00:00:00.000Z',
+      expect(store.shiftProject(first?.id ?? '', -1).ok).toBe(false)
+      expect(store.shiftProject(last?.id ?? '', 1).ok).toBe(false)
+      expect(store.getState().projects.map((project) => project.name)).toEqual(['工程一', '工程二'])
+    })
+
+    it('删除工程后剩余工程顺序重排并落盘', async () => {
+      const repo = new InMemoryRepo()
+      const store = new LedgerStore(repo)
+      store.createProject('工程一')
+      store.createProject('工程二')
+      store.createProject('工程三')
+      await store.flush()
+
+      const first = store.getState().projects[0]
+      store.deleteProject(first?.id ?? '')
+      await store.flush()
+
+      expect(store.getState().projects.map((project) => [project.name, project.order])).toEqual([
+        ['工程二', 0],
+        ['工程三', 1],
+      ])
+      expect((await repo.getProject(store.getState().projects[0]?.id ?? ''))?.order).toBe(0)
+    })
+
+    it('导入后按导入顺序重建顺序', async () => {
+      const store = new LedgerStore(new InMemoryRepo())
+
+      await store.importBundles([
+        {
+          project: {
+            id: 'p2',
+            name: '乙工程',
+            order: 0,
+            createdAt: '2026-01-02T00:00:00.000Z',
+            updatedAt: '2026-01-02T00:00:00.000Z',
+          },
+          tracks: [],
+          nodes: [],
+          todos: [],
+          issues: [],
         },
-        tracks: [],
-        nodes: [],
-        todos: [],
-        issues: [],
-      },
-      {
-        project: {
-          id: 'p1',
-          name: '甲工程',
-          order: 0,
-          createdAt: '2026-01-01T00:00:00.000Z',
-          updatedAt: '2026-01-01T00:00:00.000Z',
+        {
+          project: {
+            id: 'p1',
+            name: '甲工程',
+            order: 0,
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z',
+          },
+          tracks: [],
+          nodes: [],
+          todos: [],
+          issues: [],
         },
-        tracks: [],
-        nodes: [],
-        todos: [],
-        issues: [],
-      },
-    ])
+      ])
 
-    expect(store.getState().projects.map((project) => [project.name, project.order])).toEqual([
-      ['乙工程', 0],
-      ['甲工程', 1],
-    ])
+      expect(store.getState().projects.map((project) => [project.name, project.order])).toEqual([
+        ['乙工程', 0],
+        ['甲工程', 1],
+      ])
+    })
   })
 })

@@ -42,6 +42,15 @@ describe('工程排序领域规则', () => {
     expect(moved.map((project) => project.order)).toEqual([0, 1, 2])
   })
 
+  it('移动到原位时顺序保持不变', () => {
+    const projects = [makeProject('a', 0), makeProject('b', 1), makeProject('c', 2)]
+
+    const moved = moveProjectOrder(projects, 'b', 1)
+
+    expect(moved.map((project) => project.id)).toEqual(['a', 'b', 'c'])
+    expect(moved.map((project) => project.order)).toEqual([0, 1, 2])
+  })
+
   it('目标下标越界时夹到有效范围', () => {
     const projects = [makeProject('a', 0), makeProject('b', 1), makeProject('c', 2)]
 
