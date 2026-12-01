@@ -21,7 +21,7 @@
 
 ---
 
-### 任务 1：工程顺序字段与数据库迁移
+### Task 1 · 工程顺序字段与数据库迁移
 
 **文件**：
 - 修改 `src/domain/types.ts`（`Project` 增加 `order`）
@@ -195,7 +195,7 @@ git commit -m "为工程增加顺序字段与数据迁移"
 
 ---
 
-### 任务 2：工程排序领域规则与状态动作
+### Task 2 · 工程排序领域规则与状态动作
 
 **文件**：
 - 新建 `src/domain/projectOrder.ts`
@@ -575,8 +575,12 @@ import { moveProjectOrder, reindexProjects, sortProjects } from '@/domain/projec
 
     this.setState({ projects: moved })
 
+    // 只落盘顺序真正变化的工程。
+    const previousOrders = new Map(this.state.projects.map((p) => [p.id, p.order]))
     for (const updated of moved) {
-      this.enqueue(() => this.repo.putProject(updated))
+      if (previousOrders.get(updated.id) !== updated.order) {
+        this.enqueue(() => this.repo.putProject(updated))
+      }
     }
     return { ok: true }
   }
@@ -610,7 +614,7 @@ git commit -m "实现工程排序领域规则与状态动作"
 
 ---
 
-### 任务 3：工程列表拖拽与键盘排序
+### Task 3 · 工程列表拖拽与键盘排序
 
 **文件**：
 - 新建 `src/ui/useProjectDrag.ts`
@@ -1216,7 +1220,7 @@ git commit -m "实现工程列表拖拽与键盘排序"
 
 ---
 
-### 任务 4：端到端验收
+### Task 4 · 端到端验收
 
 **文件**：
 - 修改 `tests/e2e/app.spec.ts`
@@ -1289,7 +1293,7 @@ git commit -m "补齐工程排序端到端验收"
 
 ---
 
-### 任务 5：同步需求与设计文档
+### Task 5 · 同步需求与设计文档
 
 **文件**：
 - 修改 `docs/requirements.md`
@@ -1425,7 +1429,7 @@ git commit -m "同步工程排序相关需求与设计文档"
 
 ---
 
-### 任务 6：合并回主干
+### Task 6 · 合并回主干
 
 **文件**：无文件改动，只有 Git 操作。
 
