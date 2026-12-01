@@ -45,15 +45,20 @@ export interface LedgerData {
   nodes: readonly Node[]
   todos: readonly Todo[]
   issues: readonly Issue[]
+  /** 归档工程；一并导出，归档不丢弃数据 */
+  archivedProjects?: readonly Project[]
 }
 
 /**
  * 把扁平数据按工程分组。
  *
+ * 归档工程与活动工程一并分组，两者都出现在备份与工程目录文件中。
  * 不属于任何工程的孤立记录会被忽略，避免导出脏数据。
  */
 export function groupIntoBundles(data: LedgerData): ProjectBundle[] {
-  return data.projects.map((project) => {
+  const allProjects = [...data.projects, ...(data.archivedProjects ?? [])]
+
+  return allProjects.map((project) => {
     const tracks = data.tracks.filter((track) => track.projectId === project.id)
     const trackIds = new Set(tracks.map((track) => track.id))
     const nodes = data.nodes.filter((node) => trackIds.has(node.trackId))

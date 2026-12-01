@@ -861,4 +861,193 @@ describe('LedgerStore', () => {
       ])
     })
   })
+
+  describe('工程归档', () => {
+    it('归档后工程离开活动列表并进入归档列表', () => {
+      const store = new LedgerStore(new InMemoryRepo())
+      store.createProject('工程一')
+      const projectId = store.getState().projects[0]?.id ?? ''
+
+      const result = store.archiveProject(projectId)
+
+      expect(result.ok).toBe(true)
+      expect(store.getState().projects).toHaveLength(0)
+      expect(store.getState().archivedProjects.map((project) => project.name)).toEqual(['工程一'])
+    })
+
+    it('归档后记录归档时间', () => {
+      const store = new LedgerStore(new InMemoryRepo())
+      store.createProject('工程一')
+      const projectId = store.getState().projects[0]?.id ?? ''
+
+      store.archiveProject(projectId)
+
+      expect(store.getState().archivedProjects[0]?.archivedAt).toBeTruthy()
+    })
+
+    it('归档后剩余活动工程的 order 重排为稠密整数', () => {
+      const store = new LedgerStore(new InMemoryRepo())
+      store.createProject('工程一')
+      store.createProject('工程二')
+      store.createProject('工程三')
+      const projectId = store.getState().projects[1]?.id ?? ''
+
+      store.archiveProject(projectId)
+
+      expect(store.getState().projects.map((project) => [project.name, project.order])).toEqual([
+        ['工程一', 0],
+        ['工程三', 1],
+      ])
+    })
+
+    it('归档当前工程后自动选中剩余的第一个工程', () => {
+      const store = new LedgerStore(new InMemoryRepo())
+      store.createProject('工程一')
+      store.createProject('工程二')
+      const firstId = store.getState().projects[0]?.id ?? ''
+      store.selectProject(firstId)
+
+      store.archiveProject(firstId)
+
+      expect(store.getState().selectedProjectId).toBe(store.getState().projects[0]?.id)
+    })
+
+    it('归档最后一个工程后没有选中项', () => {
+      const store = new LedgerStore(new InMemoryRepo())
+      store.createProject('工程一')
+      const projectId = store.getState().projects[0]?.id ?? ''
+
+      store.archiveProject(projectId)
+
+      expect(store.getState().selectedProjectId).toBeNull()
+    })
+
+    it('工程不存在时归档失败并返回错误', () => {
+      const store = new LedgerStore(new InMemoryRepo())
+
+      const result = store.archiveProject('不存在的工程')
+
+      expect(result.ok).toBe(false)
+      expect(result.error).toBe('工程不存在')
+    })
+
+    it('归档后工程被持久化并带有归档时间', async () => {
+      const repo = new InMemoryRepo()
+      const store = new LedgerStore(repo)
+      store.createProject('工程一')
+      const projectId = store.getState().projects[0]?.id ?? ''
+
+      store.archiveProject(projectId)
+      await store.flush()
+
+      expect((await repo.getProject(projectId))?.archivedAt).toBeTruthy()
+    })
+
+    it('恢复后工程回到活动列表末尾且归档时间被清除', () => {
+      const store = new LedgerStore(new InMemoryRepo())
+      store.createProject('工程一')
+      const projectId = store.getState().projects[0]?.id ?? ''
+      store.archiveProject(projectId)
+      store.createProject('工程二')
+
+      const result = store.restoreProject(projectId)
+
+      expect(result.ok).toBe(true)
+      expect(store.getState().archivedProjects).toHaveLength(0)
+      expect(store.getState().projects.map((project) => [project.name, project.order])).toEqual([
+        ['工程二', 0],
+        ['工程一', 1],
+      ])
+      expect(store.getState().projects[1]?.archivedAt).toBeUndefined()
+    })
+
+    it('恢复后工程被持久化且归档时间被清除', async () => {
+      const repo = new InMemoryRepo()
+      const store = new LedgerStore(repo)
+      store.createProject('工程一')
+      const projectId = store.getState().projects[0]?.id ?? ''
+      store.archiveProject(projectId)
+      await store.flush()
+
+      store.restoreProject(projectId)
+      await store.flush()
+
+      expect((await repo.getProject(projectId))?.archivedAt).toBeUndefined()
+    })
+
+    it('恢复不存在的工程时返回错误', () => {
+      const store = new LedgerStore(new InMemoryRepo())
+
+      const result = store.restoreProject('不存在的工程')
+
+      expect(result.ok).toBe(false)
+      expect(result.error).toBe('归档工程不存在')
+    })
+
+    it('彻底删除归档工程时连带删除其路线与节点', async () => {
+      const repo = new InMemoryRepo()
+      const store = new LedgerStore(repo)
+      store.createProject('工程一')
+      const projectId = store.getState().projects[0]?.id ?? ''
+      const trackId = store.createTrack(projectId, '路线一').ok
+        ? store.getState().tracks[0]?.id
+        : undefined
+      store.createNode(trackId ?? '', '节点一')
+      const nodeId = store.getState().nodes[0]?.id ?? ''
+      store.archiveProject(projectId)
+
+      const result = store.purgeProject(projectId)
+      await store.flush()
+
+      expect(result.ok).toBe(true)
+      expect(store.getState().archivedProjects).toHaveLength(0)
+      expect(store.getState().tracks).toHaveLength(0)
+      expect(store.getState().nodes).toHaveLength(0)
+      expect(await repo.getProject(projectId)).toBeUndefined()
+      expect(await repo.getTrack(trackId ?? '')).toBeUndefined()
+      expect(await repo.getNode(nodeId)).toBeUndefined()
+    })
+
+    it('彻底删除不存在的归档工程时返回错误', () => {
+      const store = new LedgerStore(new InMemoryRepo())
+
+      const result = store.purgeProject('不存在的工程')
+
+      expect(result.ok).toBe(false)
+      expect(result.error).toBe('归档工程不存在')
+    })
+
+    it('载入时把已归档工程分到归档列表', async () => {
+      const repo = new InMemoryRepo()
+      const store = new LedgerStore(repo)
+      store.createProject('工程一')
+      const projectId = store.getState().projects[0]?.id ?? ''
+      store.archiveProject(projectId)
+      await store.flush()
+
+      const reloaded = new LedgerStore(repo)
+      await reloaded.load()
+
+      expect(reloaded.getState().projects).toHaveLength(0)
+      expect(reloaded.getState().archivedProjects.map((project) => project.name)).toEqual(['工程一'])
+    })
+
+    it('载入时选中第一个活动工程而不是归档工程', async () => {
+      const repo = new InMemoryRepo()
+      const store = new LedgerStore(repo)
+      store.createProject('工程一')
+      store.createProject('工程二')
+      const firstId = store.getState().projects[0]?.id ?? ''
+      store.archiveProject(firstId)
+      await store.flush()
+
+      const reloaded = new LedgerStore(repo)
+      await reloaded.load()
+
+      expect(reloaded.getState().selectedProjectId).toBe(
+        reloaded.getState().projects[0]?.id,
+      )
+      expect(reloaded.getState().selectedProjectId).not.toBe(firstId)
+    })
+  })
 })

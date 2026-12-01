@@ -1,5 +1,6 @@
 import type { ProjectBundle } from '@/data/backup'
 import type { LedgerRepository } from '@/data/repository'
+import { partitionProjects, sortArchivedProjects } from '@/domain/archive'
 import { completeNode, confirmNode } from '@/domain/completion'
 import { detectImplicitRollback, type EditOperation } from '@/domain/implicitRollback'
 import { moveProjectOrder, reindexProjects, sortProjects } from '@/domain/projectOrder'
@@ -9,7 +10,10 @@ import type { Issue, Node, Project, Todo, Track } from '@/domain/types'
 
 /** 应用状态 */
 export interface LedgerState {
+  /** 活动工程，项目栏展示的就是它；order 为稠密整数 0..n-1 */
   projects: Project[]
+  /** 归档工程，只在归档页出现；order 表示归档先后，稠密整数 0..n-1 */
+  archivedProjects: Project[]
   tracks: Track[]
   nodes: Node[]
   todos: Todo[]
@@ -38,6 +42,7 @@ type Listener = () => void
 export class LedgerStore {
   private state: LedgerState = {
     projects: [],
+    archivedProjects: [],
     tracks: [],
     nodes: [],
     todos: [],
@@ -114,13 +119,17 @@ export class LedgerStore {
 
   /** 从持久层载入全部数据 */
   async load(): Promise<void> {
-    const projects = sortProjects(await this.repo.listProjects())
+    // 活动工程与归档工程的 order 含义不同，需先拆分再各自排序。
+    const { active, archived } = partitionProjects(await this.repo.listProjects())
+    const projects = sortProjects(active)
+    const archivedProjects = sortArchivedProjects(archived)
     const tracks: Track[] = []
     const nodes: Node[] = []
     const todos: Todo[] = []
     const issues: Issue[] = []
 
-    for (const project of projects) {
+    // 归档工程的明细数据一并载入，归档页要显示路线与节点数量。
+    for (const project of [...projects, ...archivedProjects]) {
       const projectTracks = await this.repo.listTracks(project.id)
       tracks.push(...projectTracks)
       for (const track of projectTracks) {
@@ -135,10 +144,12 @@ export class LedgerStore {
 
     this.setState({
       projects,
+      archivedProjects,
       tracks,
       nodes,
       todos,
       issues,
+      // 只能选中活动工程，归档工程在恢复前不可进入。
       selectedProjectId: projects[0]?.id ?? null,
       loaded: true,
     })
@@ -148,10 +159,19 @@ export class LedgerStore {
   async importBundles(bundles: readonly ProjectBundle[]): Promise<void> {
     await this.flush()
     // 导入顺序即展示顺序，重建 order 避免与既有数据撞号。
-    const ordered = bundles.map((bundle, index) => ({
-      ...bundle,
-      project: { ...bundle.project, order: index },
-    }))
+    // 活动工程与归档工程的 order 含义不同，各自重建。
+    const active = bundles.filter((bundle) => !bundle.project.archivedAt)
+    const archived = bundles.filter((bundle) => bundle.project.archivedAt)
+    const ordered = [
+      ...active.map((bundle, index) => ({
+        ...bundle,
+        project: { ...bundle.project, order: index },
+      })),
+      ...archived.map((bundle, index) => ({
+        ...bundle,
+        project: { ...bundle.project, order: index },
+      })),
+    ]
     await this.repo.replaceAll(ordered)
     await this.load()
   }
@@ -260,6 +280,121 @@ export class LedgerStore {
 
     // 顺序发生变化的工程需要落盘，否则删除后再新建会出现重复 order。
     for (const remaining of remainingProjects) {
+      if (previousOrders.get(remaining.id) !== remaining.order) {
+        this.enqueue(() => this.repo.putProject(remaining))
+      }
+    }
+
+    this.enqueue(() => this.repo.deleteProjectCascade(projectId))
+    return { ok: true }
+  }
+
+  // ---------- 归档 ----------
+
+  /**
+   * 归档工程。
+   *
+   * 工程离开项目栏并进入归档列表，明细数据完整保留。
+   * 归档可撤销，与不可撤销的删除是两回事。
+   */
+  archiveProject(projectId: string): ActionResult {
+    const project = this.state.projects.find((p) => p.id === projectId)
+    if (!project) return { ok: false, error: '工程不存在' }
+
+    // 活动工程移除后要重排 order，否则后续新建会出现重复。
+    const previousOrders = new Map(this.state.projects.map((p) => [p.id, p.order]))
+    const remainingProjects = reindexProjects(
+      this.state.projects.filter((p) => p.id !== projectId),
+    )
+    // 归档工程的 order 表示归档先后，与活动工程的展示顺序含义不同。
+    const archived: Project = {
+      ...project,
+      order: this.state.archivedProjects.length,
+      archivedAt: nowIso(),
+      updatedAt: nowIso(),
+    }
+
+    this.setState({
+      projects: remainingProjects,
+      archivedProjects: [...this.state.archivedProjects, archived],
+      // 归档当前工程后自动选中剩余的第一个，避免主区误显示为「没有路线」。
+      selectedProjectId:
+        this.state.selectedProjectId === projectId
+          ? (remainingProjects[0]?.id ?? null)
+          : this.state.selectedProjectId,
+      selectedNodeId: null,
+    })
+
+    // 顺序发生变化的工程需要落盘。
+    for (const remaining of remainingProjects) {
+      if (previousOrders.get(remaining.id) !== remaining.order) {
+        this.enqueue(() => this.repo.putProject(remaining))
+      }
+    }
+    this.enqueue(() => this.repo.putProject(archived))
+    return { ok: true }
+  }
+
+  /**
+   * 恢复归档工程。
+   *
+   * 工程回到项目栏末尾，归档时间被清除。
+   */
+  restoreProject(projectId: string): ActionResult {
+    const project = this.state.archivedProjects.find((p) => p.id === projectId)
+    if (!project) return { ok: false, error: '归档工程不存在' }
+
+    const previousOrders = new Map(this.state.archivedProjects.map((p) => [p.id, p.order]))
+    const remainingArchived = reindexProjects(
+      this.state.archivedProjects.filter((p) => p.id !== projectId),
+    )
+    // 恢复后回到活动列表末尾，清除归档时间。
+    const { archivedAt: _archivedAt, ...rest } = project
+    const restored: Project = {
+      ...rest,
+      order: this.state.projects.length,
+      updatedAt: nowIso(),
+    }
+
+    this.setState({
+      projects: [...this.state.projects, restored],
+      archivedProjects: remainingArchived,
+    })
+
+    for (const remaining of remainingArchived) {
+      if (previousOrders.get(remaining.id) !== remaining.order) {
+        this.enqueue(() => this.repo.putProject(remaining))
+      }
+    }
+    this.enqueue(() => this.repo.putProject(restored))
+    return { ok: true }
+  }
+
+  /**
+   * 彻底删除归档工程。
+   *
+   * 与归档不同，此操作不可撤销，连同路线、节点、代办与问题一并清除。
+   */
+  purgeProject(projectId: string): ActionResult {
+    const project = this.state.archivedProjects.find((p) => p.id === projectId)
+    if (!project) return { ok: false, error: '归档工程不存在' }
+
+    const trackIds = this.state.tracks.filter((t) => t.projectId === projectId).map((t) => t.id)
+    const nodeIds = this.state.nodes.filter((n) => trackIds.includes(n.trackId)).map((n) => n.id)
+    const previousOrders = new Map(this.state.archivedProjects.map((p) => [p.id, p.order]))
+    const remainingArchived = reindexProjects(
+      this.state.archivedProjects.filter((p) => p.id !== projectId),
+    )
+
+    this.setState({
+      archivedProjects: remainingArchived,
+      tracks: this.state.tracks.filter((t) => t.projectId !== projectId),
+      nodes: this.state.nodes.filter((n) => !nodeIds.includes(n.id)),
+      todos: this.state.todos.filter((t) => !nodeIds.includes(t.nodeId)),
+      issues: this.state.issues.filter((i) => !nodeIds.includes(i.nodeId)),
+    })
+
+    for (const remaining of remainingArchived) {
       if (previousOrders.get(remaining.id) !== remaining.order) {
         this.enqueue(() => this.repo.putProject(remaining))
       }

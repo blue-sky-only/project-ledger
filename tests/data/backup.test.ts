@@ -220,6 +220,42 @@ describe('备份序列化与解析', () => {
 
     expect(parsed[0]?.project.order).toBe(3)
   })
+
+  it('归档工程出现在导出的备份中', () => {
+    const data = {
+      ...makeData(),
+      archivedProjects: [{ ...makeProject('p3', '工程三'), archivedAt: '2026-12-02T00:00:00.000Z' }],
+    }
+
+    const bundles = groupIntoBundles(data)
+
+    expect(bundles.map((bundle) => bundle.project.name)).toContain('工程三')
+  })
+
+  it('归档工程的归档时间在备份往返后保持不变', () => {
+    const data = {
+      ...makeData(),
+      archivedProjects: [{ ...makeProject('p3', '工程三'), archivedAt: '2026-12-02T00:00:00.000Z' }],
+    }
+
+    const parsed = parseBackup(serializeBackup(data, '2026-11-29T12:00:00.000Z'))
+
+    const archived = parsed.find((bundle) => bundle.project.id === 'p3')
+    expect(archived?.project.archivedAt).toBe('2026-12-02T00:00:00.000Z')
+  })
+
+  it('旧备份缺少 archivedAt 字段时视为未归档', () => {
+    const parsed = parseBackup(
+      JSON.stringify({
+        format: BACKUP_FORMAT,
+        version: BACKUP_VERSION,
+        exportedAt: '2026-11-29T12:00:00.000Z',
+        projects: [{ project: { ...makeProject('p1', '工程一') } }],
+      }),
+    )
+
+    expect(parsed[0]?.project.archivedAt).toBeUndefined()
+  })
 })
 
 describe('单工程目录文件', () => {

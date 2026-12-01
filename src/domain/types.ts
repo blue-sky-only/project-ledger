@@ -21,6 +21,8 @@ export interface Project {
   order: number
   createdAt: string
   updatedAt: string
+  /** 归档时间；字段缺失表示工程未归档 */
+  archivedAt?: string
 }
 
 export interface Track {
