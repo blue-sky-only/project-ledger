@@ -128,10 +128,30 @@ export interface Project {
       .upgrade(async (tx) => {
         const table = tx.table('projects')
         const projects = (await table.toArray()) as Project[]
-        // 按创建时间升序回填，保证升级前后列表顺序一致。
-        const sorted = [...projects].sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+        // 按创建时间升序回填稠密顺序 0..n-1。
+        // 升级前旧库的列表顺序实为 IndexedDB 主键 id 升序（id 是随机 UUID，与创建时间无关），
+        // 因此升级后列表改为按创建时间展示，与升级前的主键顺序不同，属于用户可见的顺序变化。
+        const sorted = [...projects].sort(compareByCreatedAt)
         await table.bulkPut(sorted.map((project, index) => ({ ...project, order: index })))
       })
+```
+
+时间比较用 `Date.parse` 解析真实时间戳再比较，避免 `localeCompare` 依赖 locale 排序规则（带时区偏移的时间戳按字符串比较不等于真实时间先后）：
+
+```ts
+/**
+ * 按创建时间升序比较两个工程。
+ *
+ * 创建时间无法解析时退回到按字符串码位比较，保证比较结果确定。
+ */
+function compareByCreatedAt(a: Project, b: Project): number {
+  const timeA = Date.parse(a.createdAt)
+  const timeB = Date.parse(b.createdAt)
+  if (Number.isNaN(timeA) || Number.isNaN(timeB)) {
+    return a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0
+  }
+  return timeA - timeB
+}
 ```
 
 - [ ] **步骤 5：旧备份缺 `order` 时补默认值**
@@ -141,7 +161,7 @@ export interface Project {
 ```ts
   const normalizedProject = {
     ...(project as unknown as Project),
-    // 旧版本备份没有 order 字段，先补 0，导入时再按导入顺序重建。
+    // 旧版本备份没有 order 字段，先补 0 占位；按导入顺序重建 order 属后续任务范围。
     order: typeof project.order === 'number' ? project.order : 0,
   }
 ```
@@ -1272,19 +1292,74 @@ test('拖拽可以调整工程顺序并在刷新后保持', async ({ page }) => 
 })
 ```
 
-- [ ] **步骤 2：运行端到端测试**
+- [ ] **步骤 2：补一条真实浏览器迁移验证**
 
-运行：`npx playwright test tests/e2e/app.spec.ts -g "拖拽可以调整工程顺序"`
+单元测试用的 `fake-indexeddb` 不等于真实 Chromium 的升级路径，必须在真浏览器里验证一次 v1 → v3 升级：
 
-预期：PASS。若失败，先确认是拖拽位移不足（把 `+ 60` 调大）或数据未落库（把等待时间调长），再判断是否为实现缺陷。
+```ts
+test('旧库在真实浏览器中升级后顺序稠密', async ({ page }) => {
+  // 先拦掉应用脚本，造一个 v1 结构的旧库，避免应用先建出 v3 库
+  await page.route('**/*.js', (route) => route.abort())
+  await page.goto('/')
 
-- [ ] **步骤 3：运行完整端到端测试**
+  await page.evaluate(async () => {
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open('project-ledger', 1)
+      request.onupgradeneeded = () => {
+        request.result.createObjectStore('projects', { keyPath: 'id' })
+      }
+      request.onsuccess = () => {
+        const db = request.result
+        const tx = db.transaction('projects', 'readwrite')
+        const store = tx.objectStore('projects')
+        store.put({
+          id: 'b',
+          name: '乙工程',
+          createdAt: '2026-01-02T00:00:00.000Z',
+          updatedAt: '2026-01-02T00:00:00.000Z',
+        })
+        store.put({
+          id: 'a',
+          name: '甲工程',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        })
+        tx.oncomplete = () => {
+          db.close()
+          resolve()
+        }
+        tx.onerror = () => reject(tx.error)
+      }
+      request.onerror = () => reject(request.error)
+    })
+  })
+
+  // 放开脚本后重新打开应用，由 Dexie 触发 v1 → v3 升级
+  await page.unroute('**/*.js')
+  await page.goto('/')
+  await page.waitForLoadState('networkidle')
+
+  await expect
+    .poll(() => page.locator('.project-rail__item').allTextContents())
+    .toEqual(['甲工程', '乙工程'])
+})
+```
+
+若拦脚本的做法在当前预览构建下不稳定（找不到脚本 URL），改为在 `page.addInitScript` 中先建 v1 库并让应用延后打开；无论哪种方式，都要保证应用首次打开时数据库仍是 v1。
+
+- [ ] **步骤 3：运行端到端测试**
+
+运行：`npx playwright test tests/e2e/app.spec.ts`
+
+预期：全部 PASS。若拖拽用例失败，先确认是拖拽位移不足（把 `+ 60` 调大）或数据未落库（把等待时间调长），再判断是否为实现缺陷。
+
+- [ ] **步骤 4：运行完整端到端测试**
 
 运行：`npx playwright test`
 
 预期：全部通过。
 
-- [ ] **步骤 4：提交**
+- [ ] **步骤 5：提交**
 
 ```bash
 git add tests/e2e/app.spec.ts
@@ -1332,7 +1407,7 @@ Project {
 - 键盘用户可在拖动手柄上用 ↑/↓ 逐位移动，与拖动等价。
 - 新建工程追加到末尾；删除工程后剩余工程的 `order` 重排为 `0..n-1`。
 - 导入数据后按导入顺序重建 `order`；导出的备份包含 `order`。
-- 旧版本数据升级时按 `createdAt` 升序回填 `order`，升级前后顺序一致。
+- 旧版本数据升级时按 `createdAt` 升序回填 `order`；升级前列表是随机主键顺序，升级后按创建时间排列。
 - 窄屏下工程列表收起为下拉选择，不提供排序入口，顺序仍保留在数据中。
 ```
 
