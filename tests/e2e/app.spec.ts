@@ -28,6 +28,29 @@ async function resetApp(page: import('@playwright/test').Page) {
     await page.getByRole('button', { name: '确认删除', exact: true }).click()
     await page.waitForTimeout(100)
   }
+
+  // 归档工程不在项目栏，需通过设置中的归档页彻底删除，否则会污染后续用例。
+  await openGearPanel(page)
+  if ((await page.getByRole('menuitem', { name: '已归档（0 个工程）', exact: true }).count()) === 0) {
+    await page.getByRole('menuitem', { name: /^已归档（/ }).click()
+
+    for (;;) {
+      const purgeButtons = page.getByRole('button', { name: /^彻底删除 / })
+      if ((await purgeButtons.count()) === 0) break
+      await purgeButtons.first().click()
+      await page
+        .getByRole('dialog')
+        .getByRole('button', { name: '彻底删除', exact: true })
+        .click()
+      await page.waitForTimeout(100)
+    }
+
+    await page.getByRole('button', { name: '关闭归档页', exact: true }).click()
+    return
+  }
+
+  // 没有归档工程时收起齿轮面板
+  await page.keyboard.press('Escape')
 }
 
 /**
@@ -847,4 +870,98 @@ test('旧库在真实浏览器中升级后顺序稠密', async ({ page }) => {
   await expect
     .poll(() => page.locator('.project-rail__item').allTextContents())
     .toEqual(['甲工程', '乙工程'])
+})
+
+test('归档流程：归档工程、从设置中的归档页恢复', async ({ page }) => {
+  await resetApp(page)
+
+  await clickButton(page, '新建第一个工程')
+  await fillField(page, '工程名称', '滨江厂房改造')
+  await clickButton(page, '创建工程')
+  await clickButton(page, '新建路线')
+  await fillField(page, '路线名称', '土建路线')
+  await clickButton(page, '创建路线')
+
+  // 归档后工程离开项目栏，并给出结果提示
+  await page.getByRole('button', { name: '滨江厂房改造 的更多操作' }).click()
+  await page.getByRole('menuitem', { name: '归档工程', exact: true }).click()
+
+  await expect(page.getByRole('button', { name: '滨江厂房改造', exact: true })).toHaveCount(0)
+  await expect(page.getByText('已归档「滨江厂房改造」')).toBeVisible()
+  await expect(page.getByRole('heading', { name: '没有进行中的工程' })).toBeVisible()
+
+  // 设置里看到归档数量，打开归档页
+  await openGearPanel(page)
+  await page.getByRole('menuitem', { name: '已归档（1 个工程）', exact: true }).click()
+
+  const archive = page.getByRole('dialog', { name: '归档工程' })
+  await expect(archive).toBeVisible()
+  await expect(archive.getByRole('heading', { name: '滨江厂房改造' })).toBeVisible()
+  await expect(archive.getByText(/归档于/)).toBeVisible()
+  await expect(archive.getByText(/1 条路线/)).toBeVisible()
+
+  // 恢复后工程回到项目栏
+  await page.getByRole('button', { name: '恢复 滨江厂房改造', exact: true }).click()
+  await expect(page.getByText('已恢复「滨江厂房改造」')).toBeVisible()
+  await expect(archive.getByText('还没有归档的工程')).toBeVisible()
+
+  await page.getByRole('button', { name: '关闭归档页', exact: true }).click()
+  await expect(page.getByRole('button', { name: '滨江厂房改造', exact: true })).toBeVisible()
+})
+
+test('归档状态在刷新后保持', async ({ page }) => {
+  await resetApp(page)
+
+  await clickButton(page, '新建第一个工程')
+  await fillField(page, '工程名称', '滨江厂房改造')
+  await clickButton(page, '创建工程')
+
+  await page.getByRole('button', { name: '滨江厂房改造 的更多操作' }).click()
+  await page.getByRole('menuitem', { name: '归档工程', exact: true }).click()
+  await expect(page.getByText('已归档「滨江厂房改造」')).toBeVisible()
+
+  // 等待归档写入 IndexedDB 后再刷新
+  await waitForStoredCount(page, 'projects', 1)
+  await page.reload()
+  await page.waitForLoadState('networkidle')
+
+  await expect(page.locator('.project-rail__item')).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: '没有进行中的工程' })).toBeVisible()
+
+  // 刷新后归档工程仍可在归档页恢复
+  await openGearPanel(page)
+  await page.getByRole('menuitem', { name: '已归档（1 个工程）', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: '归档工程' })).toBeVisible()
+})
+
+test('彻底删除归档工程需要二次确认', async ({ page }) => {
+  await resetApp(page)
+
+  await clickButton(page, '新建第一个工程')
+  await fillField(page, '工程名称', '滨江厂房改造')
+  await clickButton(page, '创建工程')
+  await clickButton(page, '新建路线')
+  await fillField(page, '路线名称', '土建路线')
+  await clickButton(page, '创建路线')
+
+  await page.getByRole('button', { name: '滨江厂房改造 的更多操作' }).click()
+  await page.getByRole('menuitem', { name: '归档工程', exact: true }).click()
+
+  await openGearPanel(page)
+  await page.getByRole('menuitem', { name: '已归档（1 个工程）', exact: true }).click()
+
+  await page.getByRole('button', { name: '彻底删除 滨江厂房改造', exact: true }).click()
+  const confirm = page.getByRole('dialog', { name: /彻底删除/ })
+  await expect(confirm).toContainText('1 条路线')
+  await expect(confirm).toContainText('此操作不可撤销')
+
+  // 取消不删除
+  await page.getByRole('button', { name: '取消删除', exact: true }).click()
+  await expect(page.getByRole('heading', { name: '滨江厂房改造' })).toBeVisible()
+
+  // 确认后彻底删除
+  await page.getByRole('button', { name: '彻底删除 滨江厂房改造', exact: true }).click()
+  await confirm.getByRole('button', { name: '彻底删除', exact: true }).click()
+
+  await expect(page.getByText('还没有归档的工程')).toBeVisible()
 })

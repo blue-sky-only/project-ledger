@@ -224,3 +224,21 @@
 - 操作区脱离文档流后，名称按钮宽度等于工程项宽度；绝对定位元素仍可聚焦，`focus-within` 使其浮现，键盘与拖拽路径不变。
 - 操作区背景默认取 `--paper-rail`，选中项通过 `:has(.project-rail__item--active)` 对齐 `--rail-active`，避免图标处出现异色块。
 - 图标浮现时会覆盖名称末尾极少文字，完整内容由 `title` 提示承担。
+
+---
+
+## ADR-020 · 归档用可选 `archivedAt` 标记，状态层拆成活动与归档两个集合
+
+**决策**：工程的归档状态用可选字段 `Project.archivedAt?: string` 表示，不新增状态枚举；`LedgerState` 拆出 `archivedProjects` 与原有的 `projects` 并列，两组各自维持 `0..n-1` 的稠密 `order`。领域规则集中在 `src/domain/archive.ts`（`isArchived`、`partitionProjects`、`sortArchivedProjects`）；`LedgerStore` 提供 `archiveProject` / `restoreProject` / `purgeProject` 三个动作。
+
+**理由**：
+- **免迁移**：旧库记录天然满足「无 `archivedAt` = 未归档」，不需要 Dexie 升级钩子。`order` 引入时（ADR-018）就因旧库缺字段而必须写回填脚本，`archivedAt` 刻意避开同类成本；同时字段顺带携带归档时间，归档页可直接展示。
+- **零回归**：`state.projects` 被当作「活动工程有序列表」使用，`createProject` / `deleteProject` / `moveProject` / `shiftProject` 的下标计算全部依赖它。拆出 `archivedProjects` 后这些动作一行未改，刚完成的拖拽排序（节点 24/25）零风险；若改成单数组加过滤，每个动作都要重新审视过滤条件。
+
+**后果**：
+- 归档必须同时处理两个集合的 `order`：归档时活动组重排、归档组追加；恢复时归档组重排、活动组追加；彻底删除时归档组重排。任何一处漏掉都会破坏稠密不变式。
+- 载入与导入是拆分入口：`load()` 用 `partitionProjects` 拆分并各自排序，`importBundles()` 按是否带 `archivedAt` 分组后各自重建 `order`；`groupIntoBundles()` 合并两组，因此**归档工程仍进入备份与磁盘目录**，归档不是数据丢弃。
+- 备份格式版本保持 v1：新字段可选，旧备份导入后视为未归档；`normalizeBundle` 的展开写法让 `archivedAt` 自动往返，无需额外校验。
+- 「恢复」一词在本项目已有两个含义（节点回退后的恢复链、备份导入），归档的「恢复」是第三个，术语表与文案必须区分，避免歧义。
+- 归档页是整页视图而非弹窗，需要单独的 `ESC_PRIORITY.page`（25）档位，位于弹出层（30）之下，使页内确认框先于归档页关闭。
+- 端到端 `resetApp` 必须显式清空归档，否则归档工程不在项目栏、无法被既有的删除循环清理，会污染后续用例。
