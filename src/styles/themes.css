@@ -12,11 +12,11 @@
 [data-theme='xuanzhi'] {
   color-scheme: light;
   --paper: #f6f2e8;
-  --paper-grid: #e9e2d2;
-  --paper-panel: #fdfbf5;
-  --paper-rail: #efe8d8;
-  --rail-active: #e3d9c2;
-  --paper-sunken: #f4efe3;
+  --paper-grid: #e8e1d2;
+  --paper-panel: #fffdf8;
+  --paper-rail: #f0eadf;
+  --rail-active: #e9dfca;
+  --paper-sunken: #f4efe5;
   --rule: #cfc4ab;
   --rule-soft: #d8cfba;
   --rule-faint: #e0d7c2;
@@ -45,11 +45,11 @@
 [data-theme='zhuqing'] {
   color-scheme: light;
   --paper: #eef1e6;
-  --paper-grid: #e3e9d8;
-  --paper-panel: #f7f9f0;
-  --paper-rail: #e6ecdb;
-  --rail-active: #d8e2c9;
-  --paper-sunken: #e9edde;
+  --paper-grid: #e1e7d7;
+  --paper-panel: #fafbf5;
+  --paper-rail: #e8ede0;
+  --rail-active: #dde5d0;
+  --paper-sunken: #eaeedf;
   --rule: #bcc6ab;
   --rule-soft: #c6cfb7;
   --rule-faint: #d0d8c2;
@@ -78,11 +78,11 @@
 [data-theme='qinghui'] {
   color-scheme: light;
   --paper: #eef0f2;
-  --paper-grid: #e3e6e9;
-  --paper-panel: #f7f8fa;
-  --paper-rail: #e7eaed;
-  --rail-active: #d8dde2;
-  --paper-sunken: #ebedf0;
+  --paper-grid: #e1e5e9;
+  --paper-panel: #fafbfc;
+  --paper-rail: #e9edf0;
+  --rail-active: #dde3e8;
+  --paper-sunken: #eceff2;
   --rule: #b9c1c9;
   --rule-soft: #c3cad1;
   --rule-faint: #cdd3d9;
@@ -111,11 +111,11 @@
 [data-theme='zhuyin'] {
   color-scheme: light;
   --paper: #f7ece2;
-  --paper-grid: #eddfd0;
-  --paper-panel: #fdf5ee;
-  --paper-rail: #f0e3d5;
-  --rail-active: #e5d1bd;
-  --paper-sunken: #f4e7da;
+  --paper-grid: #ede0d2;
+  --paper-panel: #fff8f2;
+  --paper-rail: #f2e6da;
+  --rail-active: #ead7c5;
+  --paper-sunken: #f5e9dd;
   --rule: #d3bba4;
   --rule-soft: #dcc8b4;
   --rule-faint: #e3d2c0;
@@ -144,11 +144,11 @@
 [data-theme='ouhe'] {
   color-scheme: light;
   --paper: #f2ecf0;
-  --paper-grid: #e8dfe6;
-  --paper-panel: #f9f4f8;
-  --paper-rail: #ece3eb;
-  --rail-active: #ded0dc;
-  --paper-sunken: #efe7ed;
+  --paper-grid: #e6dee4;
+  --paper-panel: #fcf8fb;
+  --paper-rail: #eee6ec;
+  --rail-active: #e3d7e0;
+  --paper-sunken: #f0e8ee;
   --rule: #c9b8c5;
   --rule-soft: #d2c3ce;
   --rule-faint: #dbced7;
@@ -177,11 +177,11 @@
 [data-theme='yemo'] {
   color-scheme: dark;
   --paper: #1b1f24;
-  --paper-grid: #232931;
-  --paper-panel: #232931;
+  --paper-grid: #22272e;
+  --paper-panel: #252b33;
   --paper-rail: #20262d;
-  --rail-active: #2f373f;
-  --paper-sunken: #20262d;
+  --rail-active: #343d47;
+  --paper-sunken: #222830;
   --rule: #3b444e;
   --rule-soft: #333b44;
   --rule-faint: #2c333b;
