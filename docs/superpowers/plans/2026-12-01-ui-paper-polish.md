@@ -596,6 +596,7 @@ git commit -m "精修六套主题背景与纸面层次"
 **Files:**
 - Modify: `PLANS.md`
 - Modify: `PROGRESS.md`
+- Modify: `README.md`
 - Modify: `docs/screenshots/01-empty.png`
 - Modify: `docs/screenshots/02-overview.png`
 - Modify: `docs/screenshots/03-node-drawer.png`
@@ -692,9 +693,11 @@ Run: `git diff --check && git status --short`
 Expected: 无空白错误；仅包含本任务的文档与截图改动。
 
 ```bash
-git add PLANS.md PROGRESS.md docs/screenshots/01-empty.png docs/screenshots/02-overview.png docs/screenshots/03-node-drawer.png docs/screenshots/04-gear-panel.png docs/screenshots/05-project-menu.png docs/screenshots/06-narrow.png docs/screenshots/07-theme-picker.png docs/screenshots/08-theme-dark.png
+git add PLANS.md PROGRESS.md README.md docs/screenshots/01-empty.png docs/screenshots/02-overview.png docs/screenshots/03-node-drawer.png docs/screenshots/04-gear-panel.png docs/screenshots/05-project-menu.png docs/screenshots/06-narrow.png docs/screenshots/07-theme-picker.png docs/screenshots/08-theme-dark.png
 git commit -m "完成界面精修验收并更新文档截图"
 ```
 
 Run: `git status --short --branch`
 Expected: `## feat/ui-paper-polish`，工作区干净。
+
+交付说明：`README.md` 的测试计数（405 项单元与组件测试、20 项端到端测试）与端到端覆盖描述由本节点 Step 1 和 Step 3 的实际回归结果得出，属于节点 23 的回归产物，而非既有内容的顺手更新；因此本节点 Files 与最终 `git add` 清单均包含 `README.md`。原计划遗漏该文件与本步骤的实际提交范围不一致，现已修正。
