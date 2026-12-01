@@ -20,6 +20,10 @@ export interface GearPanelProps {
   onImportDirectory: () => void
   /** 从项目文件夹导入（不支持目录 API 时） */
   onRequestFolderImport: () => void
+  /** 已归档工程数量 */
+  archivedCount: number
+  /** 打开归档管理页 */
+  onOpenArchive: () => void
   /** 导出全量备份 */
   onExportBackup: () => void
   /** 触发选择备份文件 */
@@ -42,6 +46,8 @@ export function GearPanel({
   onReauthorizeDirectory,
   onImportDirectory,
   onRequestFolderImport,
+  archivedCount,
+  onOpenArchive,
   onExportBackup,
   onRequestImportBackup,
 }: GearPanelProps) {
@@ -97,6 +103,12 @@ export function GearPanel({
           从项目文件夹导入
         </button>
       )}
+
+      <div className="rail-menu__separator" role="none" />
+
+      <button type="button" role="menuitem" className="rail-menu__item" onClick={onOpenArchive}>
+        已归档（{archivedCount} 个工程）
+      </button>
 
       <div className="rail-menu__separator" role="none" />
 

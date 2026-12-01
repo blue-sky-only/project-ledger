@@ -12,7 +12,13 @@ export interface ProjectRailProps {
   onSelect: (projectId: string) => void
   onCreate: () => void
   onRename: (projectId: string) => void
+  /** 归档工程 */
+  onArchive: (projectId: string) => void
   onDelete: (projectId: string) => void
+  /** 已归档工程数量 */
+  archivedCount: number
+  /** 打开归档管理页 */
+  onOpenArchive: () => void
   /** 导出全量备份文件 */
   onExportBackup: () => void
   /** 触发选择备份文件 */
@@ -51,7 +57,10 @@ export function ProjectRail({
   onSelect,
   onCreate,
   onRename,
+  onArchive,
   onDelete,
+  archivedCount,
+  onOpenArchive,
   onExportBackup,
   onRequestImportBackup,
   onRequestFolderImport,
@@ -279,6 +288,12 @@ export function ProjectRail({
             onReauthorizeDirectory={onReauthorizeDirectory}
             onImportDirectory={onImportDirectory}
             onRequestFolderImport={onRequestFolderImport}
+            archivedCount={archivedCount}
+            onOpenArchive={() => {
+              // 归档页是整页视图，先收起齿轮面板，避免 Esc 先关掉浮层。
+              setGearOpen(false)
+              onOpenArchive()
+            }}
             onExportBackup={onExportBackup}
             onRequestImportBackup={onRequestImportBackup}
           />
@@ -298,6 +313,11 @@ export function ProjectRail({
               const projectId = menu.projectId
               setMenu(null)
               onRename(projectId)
+            }}
+            onArchive={() => {
+              const projectId = menu.projectId
+              setMenu(null)
+              onArchive(projectId)
             }}
             onDelete={() => {
               const projectId = menu.projectId

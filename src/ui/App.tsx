@@ -12,6 +12,7 @@ import { LedgerStore } from './store'
 import { useLedgerState } from './useLedgerState'
 import { EmptyState } from './components/EmptyState'
 import { NameForm } from './components/NameForm'
+import { ArchivePage } from './components/ArchivePage'
 import { ProjectRail } from './components/ProjectRail'
 import { Toast } from './components/Toast'
 import { TrackLanes } from './components/TrackLanes'
@@ -37,6 +38,7 @@ type PendingAction =
   | { kind: 'delete-project'; projectId: string }
   | { kind: 'delete-track'; trackId: string }
   | { kind: 'delete-node'; nodeId: string }
+  | { kind: 'purge-project'; projectId: string }
   | { kind: 'move-node'; nodeId: string }
   | null
 
@@ -61,6 +63,8 @@ export function App({ harness, directory = nativeDirectoryPort }: AppProps = {})
   const [directoryEpoch, setDirectoryEpoch] = useState(0)
   /** 从项目目录导入时待绑定的根目录 */
   const [importRoot, setImportRoot] = useState<DirectoryHandleLike | null>(null)
+  /** 归档管理页是否展开 */
+  const [archiveOpen, setArchiveOpen] = useState(false)
 
   /** 打开抽屉前的触发元素，抽屉关闭后焦点回到这里 */
   const lastTriggerRef = useRef<HTMLElement | null>(null)
@@ -383,6 +387,8 @@ export function App({ harness, directory = nativeDirectoryPort }: AppProps = {})
       store.deleteTrack(pending.trackId)
     } else if (pending.kind === 'delete-node') {
       store.deleteNode(pending.nodeId)
+    } else if (pending.kind === 'purge-project') {
+      handlePurgeProject(pending.projectId)
     }
 
     setPending(null)
@@ -396,9 +402,63 @@ export function App({ harness, directory = nativeDirectoryPort }: AppProps = {})
     void store.flush()
   }
 
+  /** 归档工程，工程离开项目栏但数据完整保留 */
+  function handleArchiveProject(projectId: string) {
+    const project = state.projects.find((p) => p.id === projectId)
+    const result = store.archiveProject(projectId)
+    if (!result.ok) {
+      setDataError(result.error ?? '归档失败')
+      return
+    }
+    setDataMessage(`已归档「${project?.name ?? ''}」`)
+    void store.flush()
+  }
+
+  /** 恢复归档工程，工程回到项目栏末尾 */
+  function handleRestoreProject(projectId: string) {
+    const project = state.archivedProjects.find((p) => p.id === projectId)
+    const result = store.restoreProject(projectId)
+    if (!result.ok) {
+      setDataError(result.error ?? '恢复失败')
+      return
+    }
+    setDataMessage(`已恢复「${project?.name ?? ''}」`)
+    void store.flush()
+  }
+
+  /** 彻底删除归档工程，此操作不可撤销 */
+  function handlePurgeProject(projectId: string) {
+    const project = state.archivedProjects.find((p) => p.id === projectId)
+    const result = store.purgeProject(projectId)
+    if (!result.ok) {
+      setDataError(result.error ?? '彻底删除失败')
+      return
+    }
+    setDataMessage(`已彻底删除「${project?.name ?? ''}」`)
+    void store.flush()
+  }
+
   /** 当前待确认删除的对象的说明文案 */
-  function deleteMessage(): { title: string; message: string } | null {
+  function deleteMessage(): {
+    title: string
+    message: string
+    confirmLabel?: string
+    cancelLabel?: string
+  } | null {
     if (!pending) return null
+
+    if (pending.kind === 'purge-project') {
+      const project = state.archivedProjects.find((p) => p.id === pending.projectId)
+      if (!project) return null
+      const trackIds = state.tracks.filter((t) => t.projectId === project.id).map((t) => t.id)
+      const nodeCount = state.nodes.filter((n) => trackIds.includes(n.trackId)).length
+      return {
+        title: `彻底删除「${project.name}」`,
+        message: `彻底删除「${project.name}」将同时删除 ${trackIds.length} 条路线、${nodeCount} 个节点，此操作不可撤销。`,
+        confirmLabel: '彻底删除',
+        cancelLabel: '取消删除',
+      }
+    }
 
     if (pending.kind === 'delete-project') {
       const project = state.projects.find((p) => p.id === pending.projectId)
@@ -447,10 +507,17 @@ export function App({ harness, directory = nativeDirectoryPort }: AppProps = {})
           />
         )
       }
+      // 全部工程都归档时，空状态说明去向，而不是笼统说「还没有工程」。
+      const allArchived = state.archivedProjects.length > 0
+
       return (
         <EmptyState
-          title="还没有工程"
-          description="新建一个工程，把路线和节点记进来。"
+          title={allArchived ? '没有进行中的工程' : '还没有工程'}
+          description={
+            allArchived
+              ? `全部 ${state.archivedProjects.length} 个工程已归档，可在设置中查看。`
+              : '新建一个工程，把路线和节点记进来。'
+          }
           actionLabel="新建第一个工程"
           onAction={() => {
             void handleStartCreateProject()
@@ -598,7 +665,10 @@ export function App({ harness, directory = nativeDirectoryPort }: AppProps = {})
           void handleStartCreateProject()
         }}
         onRename={(projectId) => setPending({ kind: 'rename-project', projectId })}
+        onArchive={(projectId) => handleArchiveProject(projectId)}
         onDelete={(projectId) => setPending({ kind: 'delete-project', projectId })}
+        archivedCount={state.archivedProjects.length}
+        onOpenArchive={() => setArchiveOpen(true)}
         onExportBackup={handleExportBackup}
         onRequestImportBackup={() => backupInputRef.current?.click()}
         onRequestFolderImport={() => folderInputRef.current?.click()}
@@ -628,6 +698,17 @@ export function App({ harness, directory = nativeDirectoryPort }: AppProps = {})
       />
 
       <main className="lanes">{renderContent()}</main>
+
+      {archiveOpen ? (
+        <ArchivePage
+          projects={state.archivedProjects}
+          tracks={state.tracks}
+          nodes={state.nodes}
+          onRestore={(projectId) => handleRestoreProject(projectId)}
+          onPurge={(projectId) => setPending({ kind: 'purge-project', projectId })}
+          onClose={() => setArchiveOpen(false)}
+        />
+      ) : null}
 
       <Toast
         message={message?.text ?? null}
@@ -746,6 +827,8 @@ export function App({ harness, directory = nativeDirectoryPort }: AppProps = {})
         <ConfirmDialog
           title={confirm.title}
           message={confirm.message}
+          confirmLabel={confirm.confirmLabel}
+          cancelLabel={confirm.cancelLabel}
           onConfirm={handleConfirmDelete}
           onCancel={() => setPending(null)}
         />

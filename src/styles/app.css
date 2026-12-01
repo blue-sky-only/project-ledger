@@ -1201,6 +1201,77 @@
   justify-content: flex-end;
 }
 
+/* ---------- 归档管理页 ---------- */
+
+/*
+ * 归档页是整页视图，盖住整个应用包括项目栏。
+ * 层级在抽屉之上、确认框之下，归档页内的确认框才能浮在它上面。
+ */
+.archive-page {
+  position: fixed;
+  inset: 0;
+  background: var(--paper);
+  z-index: 16;
+  overflow-y: auto;
+  padding: 48px 32px;
+}
+
+.archive-page__close {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+}
+
+.archive-page__title {
+  font-family: "Songti SC", "STSong", Georgia, serif;
+  font-size: 24px;
+  color: var(--ink-text);
+  margin: 0 0 24px;
+}
+
+.archive-page__title:focus {
+  outline: none;
+}
+
+.archive-page__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.archive-page__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.archive-page__info {
+  min-width: 0;
+}
+
+.archive-page__name {
+  font-family: "Songti SC", "STSong", Georgia, serif;
+  font-size: 18px;
+  color: var(--ink-text);
+  margin: 0 0 4px;
+}
+
+.archive-page__meta {
+  font-size: 13px;
+  color: var(--ink-faint);
+  margin: 0;
+}
+
+.archive-page__actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
 /* ---------- 响应式适配 ---------- */
 
 /* 900–1200px：项目栏收窄，抽屉变窄 */
