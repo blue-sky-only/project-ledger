@@ -648,4 +648,63 @@ test.describe('工程项目推进台账', () => {
     )
     expect(inputHeight).toBeGreaterThanOrEqual(36)
   })
+
+  test('视觉：抽屉分区、设置面板、确认框与提示浮层的间距尺寸一致', async ({ page }) => {
+    await createProjectWithNodes(page, ['基础验收'])
+    await clickButton(page, '基础验收')
+
+    // 抽屉分区上内边距 16px，分区头最小高度 30px
+    const todoSection = page.locator('.drawer__section').first()
+    await expect(todoSection).toHaveCSS('padding-top', '16px')
+    await expect(todoSection.locator('.drawer__section-head')).toHaveCSS('min-height', '30px')
+
+    // 真实点击「新增代办」展开表单：表单内边距 12px，操作区最小高度 30px
+    await clickButton(page, '新增代办')
+    const addTodoForm = page.locator('.drawer__form')
+    await expect(addTodoForm).toBeVisible()
+    await expect(addTodoForm).toHaveCSS('padding', '12px')
+    await expect(addTodoForm.locator('.drawer__form-actions')).toHaveCSS('min-height', '30px')
+
+    // 通过界面添加一条代办，列表行最小高度 34px 且实际包围盒达标
+    await fillField(page, '代办内容', '核对图纸')
+    await clickButton(page, '添加代办')
+    const listItem = page.locator('.drawer__list-item').first()
+    await expect(listItem).toBeVisible()
+    await expect(listItem).toHaveCSS('min-height', '34px')
+    const listItemBox = requireBox(await listItem.boundingBox())
+    expect(listItemBox.height).toBeGreaterThanOrEqual(34)
+
+    // 点击「删除节点」打开真实确认框，内边距 24px
+    await clickButton(page, '删除节点')
+    const confirm = page.locator('.confirm')
+    await expect(confirm).toBeVisible()
+    await expect(confirm).toHaveCSS('padding', '24px')
+    await clickButton(page, '取消删除')
+    await expect(confirm).toHaveCount(0)
+
+    // 打开设置面板：面板内边距 10px，菜单项与主题项最小高度 32px
+    await openGearPanel(page)
+    const gearPanel = page.locator('.rail-menu')
+    await expect(gearPanel).toBeVisible()
+    await expect(gearPanel).toHaveCSS('padding', '10px')
+    const menuItem = gearPanel.locator('.rail-menu__item').first()
+    const themeOption = gearPanel.locator('.theme-option').first()
+    await expect(menuItem).toHaveCSS('min-height', '32px')
+    await expect(themeOption).toHaveCSS('min-height', '32px')
+    const menuItemBox = requireBox(await menuItem.boundingBox())
+    const themeOptionBox = requireBox(await themeOption.boundingBox())
+    expect(menuItemBox.height).toBeGreaterThanOrEqual(32)
+    expect(themeOptionBox.height).toBeGreaterThanOrEqual(32)
+
+    // 通过「导出备份」触发一条普通提示，浮层内边距为 10px 14px
+    const downloadPromise = page.waitForEvent('download')
+    await page.getByRole('menuitem', { name: '导出备份', exact: true }).click()
+    await downloadPromise
+    const toast = page.locator('.toast')
+    await expect(toast).toBeVisible()
+    await expect(toast).toHaveCSS('padding-top', '10px')
+    await expect(toast).toHaveCSS('padding-bottom', '10px')
+    await expect(toast).toHaveCSS('padding-left', '14px')
+    await expect(toast).toHaveCSS('padding-right', '14px')
+  })
 })
