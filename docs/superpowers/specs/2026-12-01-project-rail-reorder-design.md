@@ -40,7 +40,7 @@ export interface Project {
 Dexie 版本从 2 升到 3：
 
 - `projects` 索引改为 `id, name, order, updatedAt`。
-- 升级钩子按 `createdAt` 升序为旧记录回填 `order`，使升级前后的列表顺序完全一致，不改变用户已有认知。
+- 升级钩子按 `createdAt` 升序为旧记录回填 `order`。升级前列表顺序实为随机主键顺序，升级后按创建时间排列。
 - 回填结果必须是 `0..n-1` 的稠密排列，不得出现重复或空洞。
 
 ### 2.3 备份与导入
