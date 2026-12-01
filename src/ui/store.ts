@@ -2,6 +2,7 @@ import type { ProjectBundle } from '@/data/backup'
 import type { LedgerRepository } from '@/data/repository'
 import { completeNode, confirmNode } from '@/domain/completion'
 import { detectImplicitRollback, type EditOperation } from '@/domain/implicitRollback'
+import { moveProjectOrder, reindexProjects, sortProjects } from '@/domain/projectOrder'
 import { rollbackTo } from '@/domain/rollback'
 import { canDeleteNode, insertNode, moveNode, removeNode } from '@/domain/structure'
 import type { Issue, Node, Project, Todo, Track } from '@/domain/types'
@@ -113,7 +114,7 @@ export class LedgerStore {
 
   /** 从持久层载入全部数据 */
   async load(): Promise<void> {
-    const projects = await this.repo.listProjects()
+    const projects = sortProjects(await this.repo.listProjects())
     const tracks: Track[] = []
     const nodes: Node[] = []
     const todos: Todo[] = []
@@ -146,7 +147,12 @@ export class LedgerStore {
   /** 用备份数据整体替换本机数据 */
   async importBundles(bundles: readonly ProjectBundle[]): Promise<void> {
     await this.flush()
-    await this.repo.replaceAll(bundles)
+    // 导入顺序即展示顺序，重建 order 避免与既有数据撞号。
+    const ordered = bundles.map((bundle, index) => ({
+      ...bundle,
+      project: { ...bundle.project, order: index },
+    }))
+    await this.repo.replaceAll(ordered)
     await this.load()
   }
 
@@ -232,7 +238,11 @@ export class LedgerStore {
 
     const trackIds = this.state.tracks.filter((t) => t.projectId === projectId).map((t) => t.id)
     const nodeIds = this.state.nodes.filter((n) => trackIds.includes(n.trackId)).map((n) => n.id)
-    const remainingProjects = this.state.projects.filter((p) => p.id !== projectId)
+    // 删除后把剩余工程的 order 重排为稠密整数，避免后续新建时出现重复。
+    const previousOrders = new Map(this.state.projects.map((p) => [p.id, p.order]))
+    const remainingProjects = reindexProjects(
+      this.state.projects.filter((p) => p.id !== projectId),
+    )
 
     this.setState({
       projects: remainingProjects,
@@ -248,8 +258,54 @@ export class LedgerStore {
       selectedNodeId: null,
     })
 
+    // 顺序发生变化的工程需要落盘，否则删除后再新建会出现重复 order。
+    for (const remaining of remainingProjects) {
+      if (previousOrders.get(remaining.id) !== remaining.order) {
+        this.enqueue(() => this.repo.putProject(remaining))
+      }
+    }
+
     this.enqueue(() => this.repo.deleteProjectCascade(projectId))
     return { ok: true }
+  }
+
+  /** 拖拽落点提交：把工程移到目标下标 */
+  moveProject(projectId: string, targetIndex: number): ActionResult {
+    const project = this.state.projects.find((p) => p.id === projectId)
+    if (!project) return { ok: false, error: '工程不存在' }
+
+    const moved = moveProjectOrder(this.state.projects, projectId, targetIndex)
+
+    // 顺序没有变化时不写盘，避免无意义的写入。
+    const before = this.state.projects.map((p) => p.id).join(',')
+    const after = moved.map((p) => p.id).join(',')
+    if (before === after) return { ok: true }
+
+    // 记录移动前的顺序，用于判断哪些工程需要落盘。
+    const previousOrders = new Map(this.state.projects.map((p) => [p.id, p.order]))
+
+    this.setState({ projects: moved })
+
+    // 只落盘顺序真正变化的工程。
+    for (const updated of moved) {
+      if (previousOrders.get(updated.id) !== updated.order) {
+        this.enqueue(() => this.repo.putProject(updated))
+      }
+    }
+    return { ok: true }
+  }
+
+  /** 键盘上下移动工程：offset 为 -1 或 1 */
+  shiftProject(projectId: string, offset: number): ActionResult {
+    const index = this.state.projects.findIndex((p) => p.id === projectId)
+    if (index < 0) return { ok: false, error: '工程不存在' }
+
+    const target = index + offset
+    if (target < 0 || target > this.state.projects.length - 1) {
+      return { ok: false, error: '已经在边界位置' }
+    }
+
+    return this.moveProject(projectId, target)
   }
 
   // ---------- 路线 ----------
