@@ -1,6 +1,6 @@
 # 工程列表拖拽排序 实现计划
 
-> **执行要求**：使用 superpowers:subagent-driven-development（推荐）或 superpowers:executing-plans 逐个任务实施本计划，步骤用复选框（`- [ ]`）跟踪。
+> **执行要求**：逐个任务实施本计划，步骤用复选框（`- [ ]`）跟踪。
 
 **目标**：让左侧项目栏的工程列表支持拖动手势与键盘方向键调整顺序，顺序写入本机 IndexedDB 并在刷新、导入导出后保持。
 
@@ -35,7 +35,7 @@
 - `Project` 类型新增必填字段 `order: number`
 - `LedgerDb` 数据库版本升到 3，`projects` 索引为 `id, name, order, updatedAt`
 
-- [ ] **步骤 1：写失败测试**
+- [x] **步骤 1：写失败测试**
 
 新建 `tests/data/projectOrderMigration.test.ts`：
 
@@ -92,13 +92,13 @@ describe('工程顺序字段迁移', () => {
 })
 ```
 
-- [ ] **步骤 2：运行测试确认失败**
+- [x] **步骤 2：运行测试确认失败**
 
 运行：`npx vitest run tests/data/projectOrderMigration.test.ts`
 
 预期：FAIL，旧库升级后 `project.order` 为 `undefined`。
 
-- [ ] **步骤 3：给 `Project` 增加 `order` 字段**
+- [x] **步骤 3：给 `Project` 增加 `order` 字段**
 
 修改 `src/domain/types.ts`，`Project` 改为：
 
@@ -116,7 +116,7 @@ export interface Project {
 }
 ```
 
-- [ ] **步骤 4：数据库升到 v3 并回填旧数据**
+- [x] **步骤 4：数据库升到 v3 并回填旧数据**
 
 修改 `src/data/db.ts`，在 `this.version(2)` 之后追加：
 
@@ -154,7 +154,7 @@ function compareByCreatedAt(a: Project, b: Project): number {
 }
 ```
 
-- [ ] **步骤 5：旧备份缺 `order` 时补默认值**
+- [x] **步骤 5：旧备份缺 `order` 时补默认值**
 
 修改 `src/data/backup.ts` 的 `normalizeBundle`，在工程字段校验之后插入：
 
@@ -168,7 +168,7 @@ function compareByCreatedAt(a: Project, b: Project): number {
 
 并把该函数结尾的 `project: project as unknown as Project` 改为 `project: normalizedProject`。
 
-- [ ] **步骤 6：仓储按 `order` 返回工程**
+- [x] **步骤 6：仓储按 `order` 返回工程**
 
 修改 `src/data/repo.ts` 的 `listProjects`：
 
@@ -187,13 +187,13 @@ function compareByCreatedAt(a: Project, b: Project): number {
   }
 ```
 
-- [ ] **步骤 7：运行测试确认通过**
+- [x] **步骤 7：运行测试确认通过**
 
 运行：`npx vitest run tests/data/projectOrderMigration.test.ts`
 
 预期：PASS。
 
-- [ ] **步骤 8：补齐 `Project` 构造处的 `order`**
+- [x] **步骤 8：补齐 `Project` 构造处的 `order`**
 
 运行：`npm run typecheck`
 
@@ -206,7 +206,7 @@ function compareByCreatedAt(a: Project, b: Project): number {
 
 预期：全部通过。
 
-- [ ] **步骤 9：提交**
+- [x] **步骤 9：提交**
 
 ```bash
 git add src tests
@@ -230,7 +230,7 @@ git commit -m "为工程增加顺序字段与数据迁移"
 - `LedgerStore.moveProject(projectId: string, targetIndex: number): ActionResult`
 - `LedgerStore.shiftProject(projectId: string, offset: number): ActionResult`
 
-- [ ] **步骤 1：写领域层失败测试**
+- [x] **步骤 1：写领域层失败测试**
 
 新建 `tests/domain/projectOrder.test.ts`：
 
@@ -302,13 +302,13 @@ describe('工程排序领域规则', () => {
 })
 ```
 
-- [ ] **步骤 2：运行测试确认失败**
+- [x] **步骤 2：运行测试确认失败**
 
 运行：`npx vitest run tests/domain/projectOrder.test.ts`
 
 预期：FAIL，找不到模块 `@/domain/projectOrder`。
 
-- [ ] **步骤 3：实现领域层纯函数**
+- [x] **步骤 3：实现领域层纯函数**
 
 新建 `src/domain/projectOrder.ts`：
 
@@ -360,13 +360,13 @@ export function moveProjectOrder(
 }
 ```
 
-- [ ] **步骤 4：运行测试确认通过**
+- [x] **步骤 4：运行测试确认通过**
 
 运行：`npx vitest run tests/domain/projectOrder.test.ts`
 
 预期：PASS。
 
-- [ ] **步骤 5：写状态层失败测试**
+- [x] **步骤 5：写状态层失败测试**
 
 在 `tests/ui/store.test.ts` 末尾追加：
 
@@ -510,13 +510,13 @@ describe('工程排序', () => {
 })
 ```
 
-- [ ] **步骤 6：运行测试确认失败**
+- [x] **步骤 6：运行测试确认失败**
 
 运行：`npx vitest run tests/ui/store.test.ts`
 
 预期：FAIL，报错为 `store.moveProject is not a function`。
 
-- [ ] **步骤 7：实现状态层动作**
+- [x] **步骤 7：实现状态层动作**
 
 修改 `src/ui/store.ts`：
 
@@ -623,13 +623,13 @@ import { moveProjectOrder, reindexProjects, sortProjects } from '@/domain/projec
   }
 ```
 
-- [ ] **步骤 8：运行测试确认通过**
+- [x] **步骤 8：运行测试确认通过**
 
 运行：`npx vitest run tests/ui/store.test.ts tests/domain/projectOrder.test.ts`
 
 预期：PASS。
 
-- [ ] **步骤 9：提交**
+- [x] **步骤 9：提交**
 
 ```bash
 git add src tests
@@ -653,7 +653,7 @@ git commit -m "实现工程排序领域规则与状态动作"
 - `useProjectDrag(options): UseProjectDrag`，提供 `listRef`、`draggingId`、`previewIds` 与四个指针事件处理函数
 - `ProjectRail` 新增属性 `onMoveProject(projectId, targetIndex)` 与 `onShiftProject(projectId, offset)`
 
-- [ ] **步骤 1：补 PointerEvent 垫片**
+- [x] **步骤 1：补 PointerEvent 垫片**
 
 修改 `vitest.setup.ts`，追加：
 
@@ -677,7 +677,7 @@ if (typeof globalThis.PointerEvent === 'undefined') {
 }
 ```
 
-- [ ] **步骤 2：写拖拽失败测试**
+- [x] **步骤 2：写拖拽失败测试**
 
 新建 `tests/ui/projectDrag.test.tsx`：
 
@@ -765,13 +765,13 @@ describe('工程列表拖拽排序', () => {
 })
 ```
 
-- [ ] **步骤 3：运行测试确认失败**
+- [x] **步骤 3：运行测试确认失败**
 
 运行：`npx vitest run tests/ui/projectDrag.test.tsx`
 
 预期：FAIL，找不到可访问名为「拖动 甲工程」的按钮。
 
-- [ ] **步骤 4：实现拖拽 hook**
+- [x] **步骤 4：实现拖拽 hook**
 
 新建 `src/ui/useProjectDrag.ts`：
 
@@ -905,7 +905,7 @@ export function useProjectDrag({ projects, onMove }: UseProjectDragOptions): Use
 }
 ```
 
-- [ ] **步骤 5：给 `ProjectRail` 加手柄、键盘与预览**
+- [x] **步骤 5：给 `ProjectRail` 加手柄、键盘与预览**
 
 修改 `src/ui/components/ProjectRail.tsx`：
 
@@ -1057,7 +1057,7 @@ import { useProjectDrag } from '@/ui/useProjectDrag'
       </p>
 ```
 
-- [ ] **步骤 6：在 `App` 中接线**
+- [x] **步骤 6：在 `App` 中接线**
 
 修改 `src/ui/App.tsx`，`<ProjectRail ... />` 的属性中增加：
 
@@ -1073,7 +1073,7 @@ import { useProjectDrag } from '@/ui/useProjectDrag'
         }}
 ```
 
-- [ ] **步骤 7：补样式**
+- [x] **步骤 7：补样式**
 
 修改 `src/styles/app.css`，在 `.project-rail__more` 相关样式之后插入：
 
@@ -1127,13 +1127,13 @@ import { useProjectDrag } from '@/ui/useProjectDrag'
 }
 ```
 
-- [ ] **步骤 8：运行拖拽测试确认通过**
+- [x] **步骤 8：运行拖拽测试确认通过**
 
 运行：`npx vitest run tests/ui/projectDrag.test.tsx`
 
 预期：PASS。
 
-- [ ] **步骤 9：补键盘与无障碍测试**
+- [x] **步骤 9：补键盘与无障碍测试**
 
 在 `tests/ui/projectRail.test.tsx` 末尾追加：
 
@@ -1212,7 +1212,7 @@ describe('工程列表排序交互', () => {
 })
 ```
 
-- [ ] **步骤 10：运行测试确认通过**
+- [x] **步骤 10：运行测试确认通过**
 
 运行：`npx vitest run tests/ui/projectRail.test.tsx tests/ui/projectDrag.test.tsx`
 
@@ -1220,13 +1220,13 @@ describe('工程列表排序交互', () => {
 
 注意：`user.click` 会派发 `pointerdown`，可能被拖拽逻辑接管，因此键盘用例统一用 `handle.focus()` 再 `user.keyboard(...)`，避免点击被当作拖拽起点。
 
-- [ ] **步骤 11：运行全量测试与类型检查**
+- [x] **步骤 11：运行全量测试与类型检查**
 
 运行：`npm run test` 与 `npm run typecheck`
 
 预期：全部通过。
 
-- [ ] **步骤 12：在浏览器里验证真实拖拽**
+- [x] **步骤 12：在浏览器里验证真实拖拽**
 
 运行 `npm run dev`，在浏览器打开应用，新建两个工程，用鼠标拖动 `⠿` 手柄把第一个工程拖到第二个下方，确认：
 
@@ -1235,7 +1235,7 @@ describe('工程列表排序交互', () => {
 - 刷新页面后顺序保持；
 - 聚焦手柄后按 ↑/↓ 也能移动，并有播报。
 
-- [ ] **步骤 13：提交**
+- [x] **步骤 13：提交**
 
 ```bash
 git add src tests vitest.setup.ts
