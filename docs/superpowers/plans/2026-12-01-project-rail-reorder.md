@@ -547,21 +547,25 @@ import { moveProjectOrder, reindexProjects, sortProjects } from '@/domain/projec
 `deleteProject()` 中，把 `const remainingProjects = this.state.projects.filter((p) => p.id !== projectId)` 改为：
 
 ```ts
+    // 删除后把剩余工程的 order 重排为稠密整数，避免后续新建时出现重复。
+    const previousOrders = new Map(this.state.projects.map((p) => [p.id, p.order]))
     const remainingProjects = reindexProjects(
       this.state.projects.filter((p) => p.id !== projectId),
     )
 ```
 
-并在该方法的 `this.enqueue(() => this.repo.deleteProjectCascade(projectId))` 之前，为顺序发生变化的工程排队落盘：
+并在 `this.setState(...)` **之后**、该方法的 `this.enqueue(() => this.repo.deleteProjectCascade(projectId))` 之前，为顺序发生变化的工程排队落盘：
 
 ```ts
-    for (const project of remainingProjects) {
-      const previous = this.state.projects.find((p) => p.id === project.id)
-      if (previous && previous.order !== project.order) {
-        this.enqueue(() => this.repo.putProject(project))
+    // 顺序发生变化的工程需要落盘，否则删除后再新建会出现重复 order。
+    for (const remaining of remainingProjects) {
+      if (previousOrders.get(remaining.id) !== remaining.order) {
+        this.enqueue(() => this.repo.putProject(remaining))
       }
     }
 ```
+
+注意：`setState` 会同步替换 `this.state`，因此「移动前的顺序」必须在 `setState` 之前采集，否则比较结果恒为相等、落盘队列会永远为空。仓库既有的 `deleteTrack` 重排落盘写法与此一致。
 
 `importBundles()` 改为按导入顺序重建 `order`：
 
