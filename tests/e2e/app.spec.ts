@@ -637,4 +637,15 @@ test.describe('工程项目推进台账', () => {
     expect(nextBlockBox.x).toBeGreaterThanOrEqual(overdueBlockBox.x + overdueBlockBox.width)
     expect(nextBlockBox.height).toBeGreaterThanOrEqual(54)
   })
+
+  test('视觉：抽屉标题和输入控件具有舒展的阅读尺寸', async ({ page }) => {
+    await createProjectWithNodes(page, ['基础验收'])
+    await clickButton(page, '基础验收')
+
+    await expect(page.locator('.drawer__title')).toHaveCSS('font-size', '20px')
+    const inputHeight = await page.getByLabel('节点标题', { exact: true }).evaluate(
+      (element) => element.getBoundingClientRect().height,
+    )
+    expect(inputHeight).toBeGreaterThanOrEqual(36)
+  })
 })
