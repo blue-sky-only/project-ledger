@@ -28,10 +28,10 @@ body {
 
 body {
   background-color: var(--paper);
-  /* 横格纸：15px 行距、1px 线的重复渐变 */
+  /* 横格纸：24px 行距、1px 线的重复渐变，不加载图片 */
   background-image: repeating-linear-gradient(
-    var(--paper) 0 15px,
-    var(--paper-grid) 15px 16px
+    var(--paper) 0 24px,
+    var(--paper-grid) 24px 25px
   );
   color: var(--ink-text);
   font-family: var(--font-body);

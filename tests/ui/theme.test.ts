@@ -249,6 +249,31 @@ describe('主题令牌体系', () => {
       )
     }
   })
+
+  const REFINED_SURFACES: Record<ThemeId, { grid: string; panel: string; active: string }> = {
+    xuanzhi: { grid: '#e8e1d2', panel: '#fffdf8', active: '#e9dfca' },
+    zhuqing: { grid: '#e1e7d7', panel: '#fafbf5', active: '#dde5d0' },
+    qinghui: { grid: '#e1e5e9', panel: '#fafbfc', active: '#dde3e8' },
+    zhuyin: { grid: '#ede0d2', panel: '#fff8f2', active: '#ead7c5' },
+    ouhe: { grid: '#e6dee4', panel: '#fcf8fb', active: '#e3d7e0' },
+    yemo: { grid: '#22272e', panel: '#252b33', active: '#343d47' },
+  }
+
+  it('六套主题使用各自校准后的纸面与格线', () => {
+    for (const theme of THEMES) {
+      const expected = REFINED_SURFACES[theme.id]
+      expect(token(theme.id, '--paper-grid')).toBe(expected.grid)
+      expect(token(theme.id, '--paper-panel')).toBe(expected.panel)
+      expect(token(theme.id, '--rail-active')).toBe(expected.active)
+      expect(contrast(token(theme.id, '--paper'), token(theme.id, '--paper-grid'))).toBeLessThanOrEqual(1.25)
+    }
+  })
+
+  it('背景横格为 24px 行距且不加载图片', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/styles/global.css'), 'utf8')
+    expect(css).toMatch(/var\(--paper\) 0 24px,\s*var\(--paper-grid\) 24px 25px/)
+    expect(css).not.toMatch(/url\(/)
+  })
 })
 
 describe('主题偏好解析', () => {
