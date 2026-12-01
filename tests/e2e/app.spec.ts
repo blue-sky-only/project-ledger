@@ -87,6 +87,46 @@ async function fillField(page: import('@playwright/test').Page, label: string, v
   await page.getByLabel(label, { exact: true }).fill(value)
 }
 
+/** 读取设计令牌在当前主题下由浏览器计算出的实际颜色 */
+async function getTokenColor(page: import('@playwright/test').Page, token: string) {
+  return page.evaluate((name) => {
+    const probe = document.createElement('span')
+    probe.style.color = `var(${name})`
+    document.body.append(probe)
+    const color = getComputedStyle(probe).color
+    probe.remove()
+    return color
+  }, token)
+}
+
+/**
+ * 断言按钮不仅存在于无障碍树，计算样式也没有被隐藏。
+ *
+ * 仅用 `toBeVisible` 无法发现透明度为 0 或 `visibility: hidden` 的按钮。
+ */
+async function expectButtonSettled(page: import('@playwright/test').Page, name: string) {
+  const button = page.getByRole('button', { name, exact: true })
+  await expect(button).toBeVisible()
+  const state = await button.evaluate((element) => {
+    const style = getComputedStyle(element)
+    return {
+      opacity: style.opacity,
+      visibility: style.visibility,
+      display: style.display,
+    }
+  })
+  expect(state.opacity).toBe('1')
+  expect(state.visibility).toBe('visible')
+  expect(state.display).not.toBe('none')
+  return button
+}
+
+/** 断言包围盒存在并返回，避免测试中反复使用非空断言 */
+function requireBox(box: { x: number; y: number; width: number; height: number } | null) {
+  expect(box).not.toBeNull()
+  return box!
+}
+
 /** 建好一个含若干节点的工程与路线 */
 async function createProjectWithNodes(
   page: import('@playwright/test').Page,
@@ -514,26 +554,87 @@ test.describe('工程项目推进台账', () => {
   test('视觉：节点标题与计数分为上下两行，路线操作层级明确', async ({ page }) => {
     await createProjectWithNodes(page, ['基础验收', '主体封顶'])
 
-    const title = page.getByRole('button', { name: '基础验收', exact: true })
-    const count = page.getByText('代办 0/0', { exact: true }).first()
-    const titleBox = await title.boundingBox()
-    const countBox = await count.boundingBox()
-    expect(titleBox).not.toBeNull()
-    expect(countBox).not.toBeNull()
-    expect(countBox!.y).toBeGreaterThanOrEqual(titleBox!.y + titleBox!.height)
+    // 计数必须绑定在「基础验收」所在节点，而不是页面上的第一个计数。
+    const basicBlock = page
+      .locator('.node-block')
+      .filter({ has: page.getByRole('button', { name: '基础验收', exact: true }) })
+    const nextBlock = page
+      .locator('.node-block')
+      .filter({ has: page.getByRole('button', { name: '主体封顶', exact: true }) })
+    const title = basicBlock.getByRole('button', { name: '基础验收', exact: true })
+    const status = basicBlock.locator('.node-block__status')
+    const count = basicBlock.getByText('代办 0/0', { exact: true })
+    // 第一个节点处于进行中，不可拖动；移动入口取待办中的第二个节点验证。
+    const nextCount = nextBlock.getByText('代办 0/0', { exact: true })
+    const handle = nextBlock.getByRole('button', { name: '拖动 主体封顶', exact: true })
 
-    const primaryBackground = 'rgb(63, 58, 48)'
-    await expect(page.getByRole('button', { name: '新建路线', exact: true })).toHaveCSS(
-      'background-color',
-      primaryBackground,
+    // 主视图尺寸与字号
+    await expect(page.locator('.lanes__project-name')).toHaveCSS('font-size', '24px')
+    await expect(page.locator('.track__title')).toHaveCSS('font-size', '18px')
+    await expect(basicBlock).toHaveCSS('min-height', '54px')
+    await expect(title).toHaveCSS('font-size', '15px')
+    await expect(status).toHaveCSS('font-size', '11px')
+    await expect(count).toHaveCSS('font-size', '11px')
+    await expect(
+      page.getByRole('button', { name: '新建路线', exact: true }),
+    ).toHaveCSS('min-height', '32px')
+    for (const smallButton of ['新建节点', '重命名路线', '删除路线']) {
+      await expect(
+        page.getByRole('button', { name: smallButton, exact: true }),
+      ).toHaveCSS('min-height', '30px')
+    }
+    await expect(page.locator('.track__progress')).toHaveCSS('height', '6px')
+
+    // 第一行标题与状态同行，第二行计数与移动入口同行
+    const titleBox = requireBox(await title.boundingBox())
+    const statusBox = requireBox(await status.boundingBox())
+    const countBox = requireBox(await count.boundingBox())
+    const nextCountBox = requireBox(await nextCount.boundingBox())
+    const handleBox = requireBox(await handle.boundingBox())
+    const blockBox = requireBox(await basicBlock.boundingBox())
+    expect(blockBox.height).toBeGreaterThanOrEqual(54)
+    expect(countBox.y).toBeGreaterThanOrEqual(titleBox.y + titleBox.height)
+    expect(statusBox.y).toBeLessThan(titleBox.y + titleBox.height)
+    expect(statusBox.y + statusBox.height).toBeGreaterThan(titleBox.y)
+    expect(handleBox.y).toBeLessThan(nextCountBox.y + nextCountBox.height)
+    expect(handleBox.y + handleBox.height).toBeGreaterThan(nextCountBox.y)
+
+    // 四个路线操作按钮常驻可见，不能只依赖无障碍可见性
+    const createTrack = await expectButtonSettled(page, '新建路线')
+    await expectButtonSettled(page, '新建节点')
+    const renameTrack = await expectButtonSettled(page, '重命名路线')
+    const deleteTrack = await expectButtonSettled(page, '删除路线')
+
+    // 主按钮颜色必须来自当前主题的 --ink 令牌，而不是测试内写死的色值
+    const inkColor = await getTokenColor(page, '--ink')
+    expect(inkColor).not.toBe('rgba(0, 0, 0, 0)')
+    await expect(createTrack).toHaveCSS('background-color', inkColor)
+    await expect(
+      page.getByRole('button', { name: '新建节点', exact: true }),
+    ).toHaveCSS('background-color', inkColor)
+    await expect(renameTrack).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    await expect(deleteTrack).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+
+    // 逾期日期归入对应节点内部，且不侵入下一节点
+    await clickButton(page, '基础验收')
+    await fillField(page, '截止日期', '2000-01-01')
+    await page.keyboard.press('Escape')
+
+    const overdue = basicBlock.locator('.node-block__overdue')
+    await expect(overdue).toBeVisible()
+    await expect(overdue).toContainText('已逾期')
+    const overdueBox = requireBox(await overdue.boundingBox())
+    const overdueBlockBox = requireBox(await basicBlock.boundingBox())
+    const nextBlockBox = requireBox(await nextBlock.boundingBox())
+    expect(overdueBox.x).toBeGreaterThanOrEqual(overdueBlockBox.x)
+    expect(overdueBox.y).toBeGreaterThanOrEqual(overdueBlockBox.y)
+    expect(overdueBox.x + overdueBox.width).toBeLessThanOrEqual(
+      overdueBlockBox.x + overdueBlockBox.width,
     )
-    await expect(page.getByRole('button', { name: '新建节点', exact: true })).toHaveCSS(
-      'background-color',
-      primaryBackground,
+    expect(overdueBox.y + overdueBox.height).toBeLessThanOrEqual(
+      overdueBlockBox.y + overdueBlockBox.height,
     )
-    await expect(page.getByRole('button', { name: '重命名路线', exact: true })).toHaveCSS(
-      'background-color',
-      'rgba(0, 0, 0, 0)',
-    )
+    expect(nextBlockBox.x).toBeGreaterThanOrEqual(overdueBlockBox.x + overdueBlockBox.width)
+    expect(nextBlockBox.height).toBeGreaterThanOrEqual(54)
   })
 })

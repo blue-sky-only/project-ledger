@@ -56,10 +56,18 @@ export function TrackLanes({
             <div className="track__head">
               <h2 className="track__title">{track.name}</h2>
               <div className="track__actions">
-                <button type="button" className="button button--small button--primary" onClick={() => onCreateNode(track.id)}>
+                <button
+                  type="button"
+                  className="button button--small button--primary"
+                  onClick={() => onCreateNode(track.id)}
+                >
                   新建节点
                 </button>
-                <button type="button" className="button button--small button--quiet" onClick={() => onRenameTrack(track.id)}>
+                <button
+                  type="button"
+                  className="button button--small button--quiet"
+                  onClick={() => onRenameTrack(track.id)}
+                >
                   重命名路线
                 </button>
                 <button
