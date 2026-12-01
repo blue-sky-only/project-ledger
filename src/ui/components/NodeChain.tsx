@@ -82,47 +82,51 @@ export function NodeChain({
                 node.id === selectedNodeId ? ' node-block--selected' : ''
               }`}
             >
-              {overdue ? <i className="node-block__overdue-dot" aria-hidden="true" /> : null}
-              <button
-                type="button"
-                className="node-block__title"
-                onClick={() => onSelect(node.id)}
-                aria-describedby={`node-status-${node.id}`}
-              >
-                {node.title}
-              </button>
-              <span className="node-block__status" id={`node-status-${node.id}`}>
-                {statusText}
-              </span>
+              <div className="node-block__content">
+                <div className="node-block__main">
+                  {overdue ? <i className="node-block__overdue-dot" aria-hidden="true" /> : null}
+                  <button
+                    type="button"
+                    className="node-block__title"
+                    onClick={() => onSelect(node.id)}
+                    aria-describedby={`node-status-${node.id}`}
+                  >
+                    {node.title}
+                  </button>
+                  <span className="node-block__status" id={`node-status-${node.id}`}>
+                    {statusText}
+                  </span>
+                </div>
 
-              <span className="node-block__counts">
-                <span className="node-block__count">
-                  代办 {doneTodos}/{nodeTodos.length}
-                </span>
-                <span
-                  className={
-                    openIssues > 0 ? 'node-block__count node-block__count--open' : 'node-block__count'
-                  }
-                >
-                  问题 {openIssues}
-                </span>
-              </span>
+                <div className="node-block__meta">
+                  <span className="node-block__counts">
+                    <span className="node-block__count">
+                      代办 {doneTodos}/{nodeTodos.length}
+                    </span>
+                    <span
+                      className={
+                        openIssues > 0 ? 'node-block__count node-block__count--open' : 'node-block__count'
+                      }
+                    >
+                      问题 {openIssues}
+                    </span>
+                  </span>
 
-              {draggable ? (
-                <button
-                  type="button"
-                  className="node-block__handle"
-                  aria-label={`拖动 ${node.title}`}
-                  onClick={() => onMoveRequest(node.id)}
-                >
-                  ⠿
-                </button>
-              ) : null}
+                  {draggable ? (
+                    <button
+                      type="button"
+                      className="node-block__handle"
+                      aria-label={`拖动 ${node.title}`}
+                      onClick={() => onMoveRequest(node.id)}
+                    >
+                      ⠿
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+
+              {overdue ? <span className="node-block__overdue">已逾期 {lateDays} 天</span> : null}
             </div>
-
-            {overdue ? (
-              <span className="node-block__overdue">已逾期 {lateDays} 天</span>
-            ) : null}
           </li>
         )
       })}

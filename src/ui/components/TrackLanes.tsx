@@ -44,7 +44,7 @@ export function TrackLanes({
       <header className="lanes__header">
         <h1 className="lanes__project-name">{projectName}</h1>
         <div className="lanes__header-actions">
-          <button type="button" className="button" onClick={onCreateTrack}>
+          <button type="button" className="button button--primary" onClick={onCreateTrack}>
             新建路线
           </button>
         </div>
@@ -56,23 +56,15 @@ export function TrackLanes({
             <div className="track__head">
               <h2 className="track__title">{track.name}</h2>
               <div className="track__actions">
-                <button
-                  type="button"
-                  className="button button--small"
-                  onClick={() => onCreateNode(track.id)}
-                >
+                <button type="button" className="button button--small button--primary" onClick={() => onCreateNode(track.id)}>
                   新建节点
                 </button>
-                <button
-                  type="button"
-                  className="button button--small"
-                  onClick={() => onRenameTrack(track.id)}
-                >
+                <button type="button" className="button button--small button--quiet" onClick={() => onRenameTrack(track.id)}>
                   重命名路线
                 </button>
                 <button
                   type="button"
-                  className="button button--small"
+                  className="button button--small button--quiet button--quiet-danger"
                   onClick={() => onDeleteTrack(track.id)}
                 >
                   删除路线

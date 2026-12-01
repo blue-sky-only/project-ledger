@@ -510,4 +510,30 @@ test.describe('工程项目推进台账', () => {
     await expect(page.getByRole('button', { name: '滨江厂房改造', exact: true })).toBeVisible()
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'qinghui')
   })
+
+  test('视觉：节点标题与计数分为上下两行，路线操作层级明确', async ({ page }) => {
+    await createProjectWithNodes(page, ['基础验收', '主体封顶'])
+
+    const title = page.getByRole('button', { name: '基础验收', exact: true })
+    const count = page.getByText('代办 0/0', { exact: true }).first()
+    const titleBox = await title.boundingBox()
+    const countBox = await count.boundingBox()
+    expect(titleBox).not.toBeNull()
+    expect(countBox).not.toBeNull()
+    expect(countBox!.y).toBeGreaterThanOrEqual(titleBox!.y + titleBox!.height)
+
+    const primaryBackground = 'rgb(63, 58, 48)'
+    await expect(page.getByRole('button', { name: '新建路线', exact: true })).toHaveCSS(
+      'background-color',
+      primaryBackground,
+    )
+    await expect(page.getByRole('button', { name: '新建节点', exact: true })).toHaveCSS(
+      'background-color',
+      primaryBackground,
+    )
+    await expect(page.getByRole('button', { name: '重命名路线', exact: true })).toHaveCSS(
+      'background-color',
+      'rgba(0, 0, 0, 0)',
+    )
+  })
 })
